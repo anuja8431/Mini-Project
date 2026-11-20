@@ -1,0 +1,95 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() && request.auth.token.email == 'pranalib2026@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isOfficer() {
+      return isAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().role == 'officer');
+    }
+
+    function isTeacher() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().role == 'teacher';
+    }
+
+    function isTeacherOfCentre(centreId) {
+      return isAdmin() || (isTeacher() && getUserData().centreId == centreId);
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Connection test document
+    match /test/{docId} {
+      allow read: if true;
+    }
+
+    // Admins registry
+    match /admins/{adminId} {
+      allow read: if true;
+      allow write: if isBootstrappedAdmin();
+    }
+
+    // Centres collection (Public Transparency: Community members, parents, and officials can read)
+    match /centres/{centreId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin() && isValidId(centreId);
+    }
+
+    // User profiles
+    match /users/{userId} {
+      allow read: if true;
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // Stock Entries ledger (Public Transparency: View food received from government)
+    match /stockEntries/{entryId} {
+      allow read: if true;
+      allow create: if isSignedIn() && (isAdmin() || (request.resource.data.teacherId == request.auth.uid && isTeacherOfCentre(request.resource.data.centreId)));
+      allow update, delete: if isAdmin();
+    }
+
+    // Distribution Records ledger (Public Transparency: View meals served to children)
+    match /distributionRecords/{recordId} {
+      allow read: if true;
+      allow create: if isSignedIn() && (isAdmin() || (request.resource.data.teacherId == request.auth.uid && isTeacherOfCentre(request.resource.data.centreId)));
+      allow update, delete: if isAdmin();
+    }
+
+    // Inventory calculation / snapshot state (Public Transparency: View available stock)
+    match /inventory/{inventoryId} {
+      allow read: if true;
+      allow create, update: if isSignedIn() && (isAdmin() || isTeacherOfCentre(request.resource.data.centreId));
+      allow delete: if isAdmin();
+    }
+
+    // Audit logs (immutable; read allowed for transparency / monitoring)
+    match /auditLogs/{logId} {
+      allow read: if true;
+      allow create: if isSignedIn();
+      allow update, delete: if false;
+    }
+  }
+}

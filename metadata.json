@@ -1,0 +1,7 @@
+{
+  "name": "Smart Anganwadi Food Distribution and Monitoring System",
+  "description": "Transparent and accountable food distribution and stock monitoring system for Anganwadi centres, teachers, parents, and government officers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+

@@ -1,0 +1,134 @@
+{
+  "entities": {
+    "Centre": {
+      "title": "Anganwadi Centre",
+      "description": "Represents an Anganwadi centre with location, sanctioned children, and contact info",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 30 },
+        "name": { "type": "string", "maxLength": 100 },
+        "district": { "type": "string", "maxLength": 60 },
+        "taluka": { "type": "string", "maxLength": 60 },
+        "address": { "type": "string", "maxLength": 200 },
+        "childrenCount": { "type": "number" },
+        "contactPhone": { "type": "string", "maxLength": 20 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["code", "name", "district", "taluka"]
+    },
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "User profile with role and assigned centre",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 100 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["admin", "teacher", "parent", "officer"] },
+        "centreId": { "type": "string", "maxLength": 128 },
+        "centreName": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "StockEntry": {
+      "title": "Stock Entry",
+      "description": "Record of food items received from government welfare supplies",
+      "type": "object",
+      "properties": {
+        "centreId": { "type": "string", "maxLength": 128 },
+        "centreName": { "type": "string", "maxLength": 100 },
+        "foodItem": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 50 },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 20 },
+        "dateReceived": { "type": "string", "maxLength": 20 },
+        "supplyReference": { "type": "string", "maxLength": 100 },
+        "remarks": { "type": "string", "maxLength": 300 },
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "teacherName": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["centreId", "foodItem", "quantity", "unit", "dateReceived", "teacherId"]
+    },
+    "DistributionRecord": {
+      "title": "Distribution Record",
+      "description": "Record of daily food prepared or distributed to children",
+      "type": "object",
+      "properties": {
+        "centreId": { "type": "string", "maxLength": 128 },
+        "centreName": { "type": "string", "maxLength": 100 },
+        "distributionDate": { "type": "string", "maxLength": 20 },
+        "foodItem": { "type": "string", "maxLength": 80 },
+        "quantityDistributed": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 20 },
+        "childrenServed": { "type": "number" },
+        "mealType": { "type": "string", "maxLength": 50 },
+        "remarks": { "type": "string", "maxLength": 300 },
+        "teacherId": { "type": "string", "maxLength": 128 },
+        "teacherName": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["centreId", "distributionDate", "foodItem", "quantityDistributed", "childrenServed", "mealType", "teacherId"]
+    },
+    "Inventory": {
+      "title": "Current Inventory Item",
+      "description": "Calculated current stock summary per centre and food item",
+      "type": "object",
+      "properties": {
+        "centreId": { "type": "string", "maxLength": 128 },
+        "foodItem": { "type": "string", "maxLength": 80 },
+        "unit": { "type": "string", "maxLength": 20 },
+        "totalReceived": { "type": "number" },
+        "totalDistributed": { "type": "number" },
+        "currentStock": { "type": "number" },
+        "lastUpdated": { "type": "string" }
+      },
+      "required": ["centreId", "foodItem", "currentStock", "unit"]
+    },
+    "AuditLog": {
+      "title": "Audit Log",
+      "description": "Log of system actions for accountability and anti-tampering",
+      "type": "object",
+      "properties": {
+        "centreId": { "type": "string", "maxLength": 128 },
+        "action": { "type": "string", "maxLength": 100 },
+        "details": { "type": "string", "maxLength": 500 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "maxLength": 100 },
+        "userRole": { "type": "string", "maxLength": 30 },
+        "timestamp": { "type": "string" }
+      },
+      "required": ["action", "userId", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/centres/{centreId}": {
+      "schema": { "$ref": "#/entities/Centre" },
+      "description": "Anganwadi centre records"
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles and assigned role"
+    },
+    "/stockEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/StockEntry" },
+      "description": "Stock received ledger entries"
+    },
+    "/distributionRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/DistributionRecord" },
+      "description": "Daily food distribution records"
+    },
+    "/inventory/{inventoryId}": {
+      "schema": { "$ref": "#/entities/Inventory" },
+      "description": "Real-time stock balance records"
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable security and activity audit records"
+    }
+  }
+}
