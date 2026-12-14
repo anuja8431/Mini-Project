@@ -1,5 +1,7 @@
 import React, { useState, useMemo } from 'react';
-import { useAuth } from '../context/AuthContext';
+import { useNavigate } from 'react-router-dom';
+import { useAuth, getRoleDashboardPath } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import {
   BookOpen,
   Search,
@@ -58,7 +60,11 @@ interface FAQItem {
 }
 
 export const HelpCenter: React.FC = () => {
-  const { activeRole, switchRole, closeHelp } = useAuth();
+  const { userProfile } = useAuth();
+  const { t } = useLanguage();
+  const navigate = useNavigate();
+  const activeRole = userProfile?.role;
+  const closeHelp = () => navigate(activeRole ? getRoleDashboardPath(activeRole) : '/');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAudience, setSelectedAudience] = useState<AudienceFilter>(
@@ -498,7 +504,7 @@ export const HelpCenter: React.FC = () => {
                 className="inline-flex items-center text-xs font-semibold text-emerald-200 hover:text-white bg-emerald-900/60 hover:bg-emerald-900 px-3 py-1.5 rounded-lg border border-emerald-600/40 transition-colors shadow-2xs"
               >
                 <ArrowLeft className="w-3.5 h-3.5 mr-1.5" />
-                <span>Return to Dashboard</span>
+                <span>{t('common.backToDashboard')}</span>
               </button>
               <span className="text-xs text-emerald-300">•</span>
               <span className="text-xs text-emerald-200 font-mono tracking-wide uppercase">
@@ -1043,7 +1049,7 @@ export const HelpCenter: React.FC = () => {
               onClick={closeHelp}
               className="w-full mt-2 py-2 bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg font-bold text-xs transition-colors shadow-xs"
             >
-              Close Help Center
+              {t('common.backToDashboard')}
             </button>
           </div>
         </div>

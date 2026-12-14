@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { addStockEntry } from '../services/dataService';
 import { AnganwadiCentre, StockEntry } from '../types';
-import { X, PackagePlus, AlertCircle, Smartphone, CheckCircle2 } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
+import { X, PackagePlus, AlertCircle, Bell } from 'lucide-react';
 
 interface Props {
   isOpen: boolean;
@@ -10,6 +11,9 @@ interface Props {
   onSuccess: () => void;
   presetCentre?: AnganwadiCentre | null;
   presetFoodItem?: string;
+  centreId?: string;
+  centreName?: string;
+  district?: string;
 }
 
 const COMMON_FOOD_ITEMS = [
@@ -28,9 +32,13 @@ export const RecordStockModal: React.FC<Props> = ({
   onClose,
   onSuccess,
   presetCentre,
-  presetFoodItem
+  presetFoodItem,
+  centreId: propCentreId,
+  centreName: propCentreName,
+  district: propDistrict
 }) => {
-  const { userProfile, selectedCentre } = useAuth();
+  const { userProfile } = useAuth();
+  const { t } = useLanguage();
 
   const [foodItem, setFoodItem] = useState(presetFoodItem || 'Fortified Rice');
   const [customItem, setCustomItem] = useState('');
@@ -45,6 +53,10 @@ export const RecordStockModal: React.FC<Props> = ({
 
   if (!isOpen) return null;
 
+  const resolvedCentreId = presetCentre?.id || propCentreId || userProfile?.centreId || '';
+  const resolvedCentreName = presetCentre?.name || propCentreName || userProfile?.centreName || '';
+  const resolvedDistrict = presetCentre?.district || propDistrict || userProfile?.district;
+
   const handlePresetChange = (name: string) => {
     setFoodItem(name);
     const found = COMMON_FOOD_ITEMS.find((f) => f.name === name);
@@ -58,28 +70,25 @@ export const RecordStockModal: React.FC<Props> = ({
     e.preventDefault();
     setError(null);
 
-    const centreId = presetCentre?.id || userProfile?.centreId || selectedCentre?.id;
-    const centreName = presetCentre?.name || userProfile?.centreName || selectedCentre?.name;
-
-    if (!centreId || !centreName) {
-      setError('Please select an Anganwadi centre first.');
+    if (!resolvedCentreId || !resolvedCentreName) {
+      setError(t('validation.selectCentre'));
       return;
     }
 
     const qtyNum = parseFloat(quantity);
     if (isNaN(qtyNum) || qtyNum <= 0) {
-      setError('Please enter a valid positive quantity.');
+      setError(t('validation.positiveNumber'));
       return;
     }
 
     const resolvedItem = foodItem === 'Other' ? customItem.trim() : foodItem;
     if (!resolvedItem) {
-      setError('Please provide the food item name.');
+      setError(t('validation.requiredField'));
       return;
     }
 
     if (!supplyReference.trim()) {
-      setError('Please provide a government supply challan / dispatch reference number.');
+      setError(t('validation.requiredField'));
       return;
     }
 
@@ -87,8 +96,9 @@ export const RecordStockModal: React.FC<Props> = ({
     try {
       await addStockEntry(
         {
-          centreId,
-          centreName,
+          centreId: resolvedCentreId,
+          centreName: resolvedCentreName,
+          district: resolvedDistrict,
           foodItem: resolvedItem,
           category,
           quantity: qtyNum,
@@ -96,17 +106,18 @@ export const RecordStockModal: React.FC<Props> = ({
           dateReceived,
           supplyReference: supplyReference.trim(),
           remarks: remarks.trim() || undefined,
-          teacherId: userProfile?.uid || 'unknown_teacher',
+          teacherId: userProfile?.uid || '',
           teacherName: userProfile?.displayName || 'Anganwadi Worker'
         },
-        userProfile?.email || 'worker@anganwadi.gov.in'
+        userProfile?.email || '',
+        userProfile?.role || 'teacher'
       );
 
       onSuccess();
       onClose();
     } catch (err) {
       console.error(err);
-      setError(err instanceof Error ? err.message : 'Failed to record stock entry.');
+      setError(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setIsSubmitting(false);
     }
@@ -122,9 +133,9 @@ export const RecordStockModal: React.FC<Props> = ({
               <PackagePlus className="w-5 h-5 text-emerald-100" />
             </div>
             <div>
-              <h2 className="text-base font-bold">Record Food Stock Received</h2>
+              <h2 className="text-base font-bold">{t('modals.recordStockTitle')}</h2>
               <p className="text-xs text-emerald-200">
-                Log food supply from FCI / State Govt Welfare Depot
+                {t('modals.recordStockSubtitle')}
               </p>
             </div>
           </div>
@@ -148,19 +159,19 @@ export const RecordStockModal: React.FC<Props> = ({
           {/* Centre Notice */}
           <div className="bg-stone-50 border border-stone-200 rounded-md p-2.5 flex justify-between items-center">
             <div>
-              <span className="text-[11px] text-stone-500 block">Receiving Centre</span>
+              <span className="text-[11px] text-stone-500 block">{t('modals.receivingCentre')}</span>
               <span className="font-semibold text-stone-900 text-xs">
-                {userProfile?.centreName || selectedCentre?.name || 'No centre selected'}
+                {resolvedCentreName || t('validation.selectCentre')}
               </span>
             </div>
             <span className="text-[10px] bg-emerald-100 text-emerald-800 font-semibold px-2 py-0.5 rounded">
-              Verified Stock Intake
+              {t('modals.verifiedIntake')}
             </span>
           </div>
 
           {/* Food Item Selection */}
           <div>
-            <label className="block font-semibold text-stone-800 mb-1">Food Item Name *</label>
+            <label className="block font-semibold text-stone-800 mb-1">{t('modals.foodItemName')} *</label>
             <select
               value={foodItem}
               onChange={(e) => handlePresetChange(e.target.value)}
@@ -171,13 +182,13 @@ export const RecordStockModal: React.FC<Props> = ({
                   {item.name} ({item.category})
                 </option>
               ))}
-              <option value="Other">+ Custom Item / Other Foodstuff</option>
+              <option value="Other">+ {t('modals.customItem')}</option>
             </select>
           </div>
 
           {foodItem === 'Other' && (
             <div>
-              <label className="block font-semibold text-stone-800 mb-1">Specify Food Item *</label>
+              <label className="block font-semibold text-stone-800 mb-1">{t('modals.specifyFoodItem')} *</label>
               <input
                 type="text"
                 placeholder="e.g. Ragi Flour, Milk Powder"
@@ -192,7 +203,7 @@ export const RecordStockModal: React.FC<Props> = ({
           {/* Category & Unit */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold text-stone-800 mb-1">Category *</label>
+              <label className="block font-semibold text-stone-800 mb-1">{t('stock.category')} *</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as StockEntry['category'])}
@@ -209,7 +220,7 @@ export const RecordStockModal: React.FC<Props> = ({
             </div>
 
             <div>
-              <label className="block font-semibold text-stone-800 mb-1">Unit of Measure *</label>
+              <label className="block font-semibold text-stone-800 mb-1">{t('modals.unitMeasure')} *</label>
               <select
                 value={unit}
                 onChange={(e) => setUnit(e.target.value as StockEntry['unit'])}
@@ -227,7 +238,7 @@ export const RecordStockModal: React.FC<Props> = ({
           {/* Quantity & Date */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold text-stone-800 mb-1">Quantity Received *</label>
+              <label className="block font-semibold text-stone-800 mb-1">{t('modals.quantityReceived')} *</label>
               <input
                 type="number"
                 step="any"
@@ -241,7 +252,7 @@ export const RecordStockModal: React.FC<Props> = ({
             </div>
 
             <div>
-              <label className="block font-semibold text-stone-800 mb-1">Date of Receipt *</label>
+              <label className="block font-semibold text-stone-800 mb-1">{t('stock.dateReceived')} *</label>
               <input
                 type="date"
                 value={dateReceived}
@@ -255,7 +266,7 @@ export const RecordStockModal: React.FC<Props> = ({
           {/* Supply Reference */}
           <div>
             <label className="block font-semibold text-stone-800 mb-1">
-              Govt Supply Reference / Challan No. *
+              {t('stock.supplyReference')} *
             </label>
             <input
               type="text"
@@ -270,7 +281,7 @@ export const RecordStockModal: React.FC<Props> = ({
           {/* Remarks */}
           <div>
             <label className="block font-semibold text-stone-800 mb-1">
-              Remarks / Quality Inspection Note (Optional)
+              {t('common.remarks')} ({t('common.optional')})
             </label>
             <textarea
               rows={2}
@@ -281,14 +292,13 @@ export const RecordStockModal: React.FC<Props> = ({
             />
           </div>
 
-          {/* Automated Parent SMS Notification Notice */}
+          {/* Parent Delivery Notification Notice */}
           <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 flex items-start space-x-2.5 text-xs text-emerald-950">
-            <Smartphone className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5 animate-pulse" />
+            <Bell className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold">Automated Parent Delivery SMS:</span>
+              <span className="font-bold">{t('dashboard.parent.notificationsTitle')}:</span>
               <p className="text-[11px] text-emerald-800 leading-snug mt-0.5">
-                Upon submitting this consignment, an automated SMS broadcast will immediately be sent to all
-                registered beneficiary parents in this village via the mKisan / Poshan Telecom Gateway.
+                {t('stock.recordSuccess')}
               </p>
             </div>
           </div>
@@ -301,14 +311,14 @@ export const RecordStockModal: React.FC<Props> = ({
               disabled={isSubmitting}
               className="px-4 py-2 border border-stone-300 rounded-md hover:bg-stone-50 font-medium text-stone-700 transition-colors"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
               className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-md font-semibold transition-colors disabled:opacity-50 shadow-xs"
             >
-              {isSubmitting ? 'Recording...' : 'Confirm & Add Stock'}
+              {isSubmitting ? t('common.saving') : t('modals.confirmAddStock')}
             </button>
           </div>
         </form>

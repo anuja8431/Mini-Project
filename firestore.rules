@@ -2,94 +2,532 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // ============================================================================
+    // Identity, Role & Active Account Helpers
+    // ============================================================================
+
     function isSignedIn() {
       return request.auth != null;
     }
 
+    function hasVerifiedEmail() {
+      return isSignedIn() &&
+             request.auth.token.email != null &&
+             request.auth.token.email_verified == true;
+    }
+
+    function userEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
     function isBootstrappedAdmin() {
-      return isSignedIn() && request.auth.token.email == 'pranalib2026@gmail.com';
+      return hasVerifiedEmail() && userEmailLower() == 'pranalib2026@gmail.com';
     }
 
-    function isAdmin() {
-      return isBootstrappedAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    function userExists() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
-    function getUserData() {
+    function userDoc() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
+    function isActiveUser() {
+      return userExists() && userDoc().active == true;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))) ||
+             (isActiveUser() && userDoc().role == 'admin');
+    }
+
     function isOfficer() {
-      return isAdmin() || (isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().role == 'officer');
+      return isActiveUser() && userDoc().role == 'officer';
     }
 
     function isTeacher() {
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && getUserData().role == 'teacher';
+      return isActiveUser() && userDoc().role == 'teacher';
+    }
+
+    function isParent() {
+      return isActiveUser() && userDoc().role == 'parent';
     }
 
     function isTeacherOfCentre(centreId) {
-      return isAdmin() || (isTeacher() && getUserData().centreId == centreId);
+      return isAdmin() || (isTeacher() && 'centreId' in userDoc() && userDoc().centreId == centreId);
     }
+
+    function isParentOfCentre(centreId) {
+      return isParent() && 'centreId' in userDoc() && userDoc().centreId == centreId;
+    }
+
+    function isParentOfStudent(studentId) {
+      return isParent() && 'linkedStudentIds' in userDoc() && studentId in userDoc().linkedStudentIds;
+    }
+
+    function officerHasDistrictRestriction() {
+      return isOfficer() && 'district' in userDoc() && userDoc().district is string && userDoc().district.size() > 0;
+    }
+
+    function isOfficerForCentre(centreId) {
+      return isOfficer() && (
+        !officerHasDistrictRestriction() ||
+        (exists(/databases/$(database)/documents/centres/$(centreId)) &&
+         get(/databases/$(database)/documents/centres/$(centreId)).data.district == userDoc().district)
+      );
+    }
+
+    // ============================================================================
+    // Validation Helpers
+    // ============================================================================
 
     function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
     }
 
-    // Default deny catch-all
+    function isValidRole(role) {
+      return role in ['admin', 'teacher', 'parent', 'officer'];
+    }
+
+    function maxLen20(value) { return value is string && value.size() <= 20; }
+    function maxLen30(value) { return value is string && value.size() <= 30; }
+    function maxLen50(value) { return value is string && value.size() <= 50; }
+    function maxLen60(value) { return value is string && value.size() <= 60; }
+    function maxLen80(value) { return value is string && value.size() <= 80; }
+    function maxLen100(value) { return value is string && value.size() <= 100; }
+    function maxLen128(value) { return value is string && value.size() <= 128; }
+    function maxLen200(value) { return value is string && value.size() <= 200; }
+    function maxLen300(value) { return value is string && value.size() <= 300; }
+    function maxLen500(value) { return value is string && value.size() <= 500; }
+
+    function isNonNegative(num) {
+      return num is number && num >= 0;
+    }
+
+    function isPositive(num) {
+      return num is number && num > 0;
+    }
+
+    function keysSubsetOf(dataKeys, allowedKeys) {
+      return dataKeys.all(k, k in allowedKeys);
+    }
+
+    function validTimestampField(val) {
+      return val is string || val is timestamp;
+    }
+
+    // ============================================================================
+    // Schema Validators
+    // ============================================================================
+
+    function isValidUserProfile(data) {
+      let allowedKeys = [
+        'uid', 'email', 'displayName', 'role', 'centreId', 'centreName',
+        'district', 'linkedStudentIds', 'active', 'phone', 'photoURL',
+        'createdAt', 'updatedAt'
+      ];
+      return keysSubsetOf(data.keys(), allowedKeys) &&
+             'uid' in data && maxLen128(data.uid) &&
+             'email' in data && maxLen100(data.email) &&
+             'displayName' in data && maxLen100(data.displayName) &&
+             'role' in data && isValidRole(data.role) &&
+             'active' in data && data.active is bool &&
+             'createdAt' in data && validTimestampField(data.createdAt) &&
+             (!('centreId' in data) || data.centreId == null || maxLen128(data.centreId)) &&
+             (!('centreName' in data) || data.centreName == null || maxLen100(data.centreName)) &&
+             (!('district' in data) || data.district == null || maxLen60(data.district)) &&
+             (!('linkedStudentIds' in data) || data.linkedStudentIds is list) &&
+             (!('phone' in data) || data.phone == null || maxLen20(data.phone)) &&
+             (!('photoURL' in data) || data.photoURL == null || maxLen300(data.photoURL)) &&
+             (!('updatedAt' in data) || validTimestampField(data.updatedAt));
+    }
+
+    function isValidUserInvite(data) {
+      let allowedKeys = [
+        'inviteId', 'email', 'displayName', 'assignedRole', 'centreId', 'centreName',
+        'district', 'linkedStudentIds', 'active', 'status', 'claimedByUid',
+        'claimedAt', 'createdBy', 'createdAt', 'updatedAt'
+      ];
+      return keysSubsetOf(data.keys(), allowedKeys) &&
+             'email' in data && maxLen100(data.email) &&
+             'displayName' in data && maxLen100(data.displayName) &&
+             'assignedRole' in data && isValidRole(data.assignedRole) &&
+             'active' in data && data.active is bool &&
+             'status' in data && data.status in ['pending', 'claimed'] &&
+             'createdBy' in data && maxLen128(data.createdBy) &&
+             'createdAt' in data && validTimestampField(data.createdAt);
+    }
+
+    function isValidCentre(data) {
+      let allowedKeys = [
+        'code', 'name', 'district', 'taluka', 'village', 'state', 'address',
+        'childrenCount', 'contactPhone', 'supervisorName', 'assignedTeachers',
+        'active', 'createdAt', 'updatedAt'
+      ];
+      return keysSubsetOf(data.keys(), allowedKeys) &&
+             'code' in data && maxLen30(data.code) &&
+             'name' in data && maxLen100(data.name) &&
+             'district' in data && maxLen60(data.district) &&
+             'taluka' in data && maxLen60(data.taluka) &&
+             'address' in data && maxLen200(data.address) &&
+             'childrenCount' in data && isNonNegative(data.childrenCount) &&
+             'active' in data && data.active is bool &&
+             'createdAt' in data && validTimestampField(data.createdAt) &&
+             'updatedAt' in data && validTimestampField(data.updatedAt) &&
+             (!('contactPhone' in data) || maxLen20(data.contactPhone)) &&
+             (!('village' in data) || maxLen100(data.village)) &&
+             (!('state' in data) || maxLen60(data.state)) &&
+             (!('supervisorName' in data) || maxLen100(data.supervisorName)) &&
+             (!('assignedTeachers' in data) || data.assignedTeachers is list);
+    }
+
+    function isValidStudent(data) {
+      let allowedKeys = [
+        'name', 'dateOfBirth', 'ageMonths', 'gender', 'poshanId', 'centreId',
+        'centreName', 'district', 'parentUid', 'parentEmail', 'parentName',
+        'parentPhone', 'weightKg', 'heightCm', 'whoMedianWeightKg', 'whoSdUnitKg',
+        'whoMedianHeightCm', 'bloodGroup', 'dietaryPreference', 'growthHistory',
+        'active', 'createdBy', 'createdAt', 'updatedAt'
+      ];
+      return keysSubsetOf(data.keys(), allowedKeys) &&
+             'name' in data && maxLen100(data.name) &&
+             'dateOfBirth' in data && maxLen20(data.dateOfBirth) &&
+             'ageMonths' in data && isNonNegative(data.ageMonths) &&
+             'gender' in data && data.gender in ['Boy', 'Girl', 'Other'] &&
+             'poshanId' in data && maxLen60(data.poshanId) &&
+             'centreId' in data && maxLen128(data.centreId) &&
+             'centreName' in data && maxLen100(data.centreName) &&
+             'weightKg' in data && isPositive(data.weightKg) &&
+             'heightCm' in data && isPositive(data.heightCm) &&
+             'active' in data && data.active is bool &&
+             'createdBy' in data && maxLen128(data.createdBy) &&
+             'createdAt' in data && validTimestampField(data.createdAt) &&
+             'updatedAt' in data && validTimestampField(data.updatedAt);
+    }
+
+    function isValidAttendance(data) {
+      let allowedKeys = [
+        'studentId', 'studentName', 'centreId', 'centreName', 'district',
+        'date', 'status', 'mealServed', 'notes', 'markedBy', 'markedByName',
+        'createdAt', 'updatedAt'
+      ];
+      return keysSubsetOf(data.keys(), allowedKeys) &&
+             'studentId' in data && maxLen128(data.studentId) &&
+             'studentName' in data && maxLen100(data.studentName) &&
+             'centreId' in data && maxLen128(data.centreId) &&
+             'date' in data && maxLen20(data.date) &&
+             'status' in data && data.status in ['present', 'absent', 'excused'] &&
+             'mealServed' in data && data.mealServed is bool &&
+             'markedBy' in data && maxLen128(data.markedBy) &&
+             'createdAt' in data && validTimestampField(data.createdAt) &&
+             'updatedAt' in data && validTimestampField(data.updatedAt);
+    }
+
+    function isValidStockEntry(data) {
+      let allowedKeys = [
+        'centreId', 'centreName', 'district', 'foodItem', 'category', 'quantity',
+        'unit', 'dateReceived', 'supplyReference', 'remarks', 'teacherId',
+        'teacherName', 'recordedBy', 'createdAt'
+      ];
+      return keysSubsetOf(data.keys(), allowedKeys) &&
+             'centreId' in data && maxLen128(data.centreId) &&
+             'foodItem' in data && maxLen80(data.foodItem) &&
+             'quantity' in data && isPositive(data.quantity) &&
+             'unit' in data && data.unit in ['kg', 'litres', 'packets', 'quintals', 'units'] &&
+             'dateReceived' in data && maxLen20(data.dateReceived) &&
+             'teacherId' in data && maxLen128(data.teacherId) &&
+             'createdAt' in data && validTimestampField(data.createdAt) &&
+             (!('centreName' in data) || maxLen100(data.centreName)) &&
+             (!('district' in data) || maxLen60(data.district)) &&
+             (!('category' in data) || data.category in ['Grains', 'Pulses', 'Dairy & Eggs', 'Oil & Fats', 'Fortified Mix', 'Vegetables & Fruits', 'Other']) &&
+             (!('supplyReference' in data) || maxLen100(data.supplyReference)) &&
+             (!('remarks' in data) || maxLen300(data.remarks)) &&
+             (!('teacherName' in data) || maxLen100(data.teacherName)) &&
+             (!('recordedBy' in data) || maxLen128(data.recordedBy));
+    }
+
+    function isValidFoodPreparation(data) {
+      let allowedKeys = [
+        'centreId', 'centreName', 'district', 'date', 'mealType', 'menuTitle',
+        'ingredientsSummary', 'plannedChildrenCount', 'hygieneVerified',
+        'remarks', 'recordedBy', 'recordedByName', 'createdAt', 'updatedAt'
+      ];
+      return keysSubsetOf(data.keys(), allowedKeys) &&
+             'centreId' in data && maxLen128(data.centreId) &&
+             'date' in data && maxLen20(data.date) &&
+             'mealType' in data && maxLen50(data.mealType) &&
+             'menuTitle' in data && maxLen100(data.menuTitle) &&
+             'ingredientsSummary' in data && maxLen300(data.ingredientsSummary) &&
+             'plannedChildrenCount' in data && isNonNegative(data.plannedChildrenCount) &&
+             'hygieneVerified' in data && data.hygieneVerified is bool &&
+             'recordedBy' in data && maxLen128(data.recordedBy) &&
+             'createdAt' in data && validTimestampField(data.createdAt);
+    }
+
+    function isValidDistributionRecord(data) {
+      let allowedKeys = [
+        'centreId', 'centreName', 'district', 'distributionDate', 'foodItem',
+        'quantityDistributed', 'unit', 'childrenServed', 'mealType', 'remarks',
+        'teacherId', 'teacherName', 'recordedBy', 'createdAt'
+      ];
+      return keysSubsetOf(data.keys(), allowedKeys) &&
+             'centreId' in data && maxLen128(data.centreId) &&
+             'distributionDate' in data && maxLen20(data.distributionDate) &&
+             'foodItem' in data && maxLen80(data.foodItem) &&
+             'quantityDistributed' in data && isPositive(data.quantityDistributed) &&
+             'childrenServed' in data && isPositive(data.childrenServed) &&
+             'mealType' in data && maxLen50(data.mealType) &&
+             'teacherId' in data && maxLen128(data.teacherId) &&
+             'createdAt' in data && validTimestampField(data.createdAt) &&
+             (!('centreName' in data) || maxLen100(data.centreName)) &&
+             (!('district' in data) || maxLen60(data.district)) &&
+             (!('unit' in data) || data.unit in ['kg', 'litres', 'packets', 'quintals', 'units']) &&
+             (!('remarks' in data) || maxLen300(data.remarks)) &&
+             (!('teacherName' in data) || maxLen100(data.teacherName)) &&
+             (!('recordedBy' in data) || maxLen128(data.recordedBy));
+    }
+
+    function isValidInventoryItem(data) {
+      let allowedKeys = [
+        'id', 'centreId', 'district', 'foodItem', 'category', 'unit',
+        'totalReceived', 'totalDistributed', 'currentStock', 'minimumThreshold', 'lastUpdated'
+      ];
+      return keysSubsetOf(data.keys(), allowedKeys) &&
+             'centreId' in data && maxLen128(data.centreId) &&
+             'foodItem' in data && maxLen80(data.foodItem) &&
+             'currentStock' in data && isNonNegative(data.currentStock) &&
+             'unit' in data && data.unit in ['kg', 'litres', 'packets', 'quintals', 'units'] &&
+             (!('id' in data) || maxLen128(data.id)) &&
+             (!('district' in data) || maxLen60(data.district)) &&
+             (!('category' in data) || maxLen50(data.category)) &&
+             (!('totalReceived' in data) || isNonNegative(data.totalReceived)) &&
+             (!('totalDistributed' in data) || isNonNegative(data.totalDistributed)) &&
+             (!('minimumThreshold' in data) || isNonNegative(data.minimumThreshold)) &&
+             (!('lastUpdated' in data) || validTimestampField(data.lastUpdated));
+    }
+
+    function isValidAuditLog(data) {
+      let allowedKeys = [
+        'centreId', 'action', 'details', 'collection', 'documentId',
+        'userId', 'userEmail', 'userRole', 'timestamp'
+      ];
+      return keysSubsetOf(data.keys(), allowedKeys) &&
+             'action' in data && maxLen100(data.action) &&
+             'userId' in data && maxLen128(data.userId) &&
+             'timestamp' in data && validTimestampField(data.timestamp) &&
+             (!('centreId' in data) || data.centreId == null || maxLen128(data.centreId)) &&
+             (!('details' in data) || maxLen500(data.details)) &&
+             (!('collection' in data) || maxLen60(data.collection)) &&
+             (!('documentId' in data) || maxLen128(data.documentId)) &&
+             (!('userEmail' in data) || maxLen100(data.userEmail)) &&
+             (!('userRole' in data) || isValidRole(data.userRole));
+    }
+
+    function isValidNotification(data) {
+      let allowedKeys = [
+        'recipientUid', 'targetRole', 'studentId', 'centreId', 'centreName',
+        'type', 'title', 'message', 'titleKn', 'messageKn', 'titleHi', 'messageHi',
+        'metadata', 'read', 'readBy', 'createdBy', 'createdAt'
+      ];
+      return keysSubsetOf(data.keys(), allowedKeys) &&
+             'centreId' in data && maxLen128(data.centreId) &&
+             'type' in data && data.type in ['stock_delivery', 'meal_served', 'attendance', 'growth_alert', 'correction_request', 'system'] &&
+             'title' in data && maxLen128(data.title) &&
+             'message' in data && maxLen500(data.message) &&
+             'read' in data && data.read is bool &&
+             'createdAt' in data && validTimestampField(data.createdAt);
+    }
+
+    // ============================================================================
+    // Default Deny Catch-All
+    // ============================================================================
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Connection test document
+    // Connection check (authenticated only)
     match /test/{docId} {
-      allow read: if true;
+      allow read: if isSignedIn();
     }
 
     // Admins registry
     match /admins/{adminId} {
-      allow read: if true;
-      allow write: if isBootstrappedAdmin();
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == adminId);
+      allow write: if isBootstrappedAdmin() && isValidId(adminId);
     }
 
-    // Centres collection (Public Transparency: Community members, parents, and officials can read)
-    match /centres/{centreId} {
-      allow read: if true;
-      allow create, update, delete: if isAdmin() && isValidId(centreId);
+    // Pre-registered User Invitations (Admin-managed; invitee can read/claim only their own email doc)
+    match /userInvites/{inviteId} {
+      allow get: if isAdmin() || (hasVerifiedEmail() && inviteId == userEmailLower());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidUserInvite(request.resource.data) && request.resource.data.email.lower() == inviteId;
+      allow update: if (isAdmin() && isValidUserInvite(request.resource.data)) ||
+        (hasVerifiedEmail() &&
+         inviteId == userEmailLower() &&
+         resource.data.status == 'pending' &&
+         resource.data.active == true &&
+         request.resource.data.status == 'claimed' &&
+         request.resource.data.claimedByUid == request.auth.uid &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'claimedByUid', 'claimedAt', 'updatedAt']));
+      allow delete: if isAdmin();
     }
 
-    // User profiles
+    // User Profiles
     match /users/{userId} {
-      allow read: if true;
-      allow create: if isSignedIn() && request.auth.uid == userId;
-      allow update: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow get: if isAdmin() || (isSignedIn() && request.auth.uid == userId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() ||
+        (hasVerifiedEmail() &&
+         request.auth.uid == userId &&
+         isValidUserProfile(request.resource.data) &&
+         request.resource.data.uid == request.auth.uid &&
+         request.resource.data.email.lower() == userEmailLower() &&
+         (
+           (isBootstrappedAdmin() && request.resource.data.role == 'admin' && request.resource.data.active == true) ||
+           (exists(/databases/$(database)/documents/userInvites/$(userEmailLower())) &&
+            get(/databases/$(database)/documents/userInvites/$(userEmailLower())).data.active == true &&
+            request.resource.data.role == get(/databases/$(database)/documents/userInvites/$(userEmailLower())).data.assignedRole &&
+            request.resource.data.active == get(/databases/$(database)/documents/userInvites/$(userEmailLower())).data.active &&
+            request.resource.data.get('centreId', null) == get(/databases/$(database)/documents/userInvites/$(userEmailLower())).data.get('centreId', null) &&
+            request.resource.data.get('district', null) == get(/databases/$(database)/documents/userInvites/$(userEmailLower())).data.get('district', null) &&
+            request.resource.data.get('linkedStudentIds', []) == get(/databases/$(database)/documents/userInvites/$(userEmailLower())).data.get('linkedStudentIds', []))
+         ));
+      allow update: if (isAdmin() && isValidUserProfile(request.resource.data)) ||
+        (isActiveUser() &&
+         request.auth.uid == userId &&
+         isValidUserProfile(request.resource.data) &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL', 'phone', 'updatedAt']));
       allow delete: if isAdmin();
     }
 
-    // Stock Entries ledger (Public Transparency: View food received from government)
+    // Anganwadi Centres
+    match /centres/{centreId} {
+      allow read: if isAdmin() ||
+        (isTeacher() && userDoc().centreId == centreId) ||
+        (isParent() && userDoc().centreId == centreId) ||
+        (isOfficer() && (!officerHasDistrictRestriction() || resource.data.district == userDoc().district));
+      allow create: if isAdmin() && isValidId(centreId) && isValidCentre(request.resource.data);
+      allow update: if isAdmin() && isValidId(centreId) && isValidCentre(request.resource.data);
+      allow delete: if isAdmin() && isValidId(centreId);
+    }
+
+    // Students (Strictly isolated: Admin, Teacher of centre, Parent of linked child)
+    match /students/{studentId} {
+      allow read: if isAdmin() ||
+        (isTeacher() && resource.data.centreId == userDoc().centreId) ||
+        (isParent() && (resource.data.parentUid == request.auth.uid || isParentOfStudent(studentId)));
+      allow create: if (isAdmin() || (isTeacher() && request.resource.data.centreId == userDoc().centreId && request.resource.data.createdBy == request.auth.uid)) &&
+        isValidStudent(request.resource.data);
+      allow update: if (isAdmin() || (isTeacher() && resource.data.centreId == userDoc().centreId && request.resource.data.centreId == userDoc().centreId)) &&
+        isValidStudent(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Daily Attendance (Strictly isolated: Admin, Teacher of centre, Parent of linked child)
+    match /attendance/{attendanceId} {
+      allow read: if isAdmin() ||
+        (isTeacher() && resource.data.centreId == userDoc().centreId) ||
+        (isParent() && isParentOfStudent(resource.data.studentId));
+      allow create: if (isAdmin() || (isTeacher() && request.resource.data.centreId == userDoc().centreId && request.resource.data.markedBy == request.auth.uid)) &&
+        isValidAttendance(request.resource.data);
+      allow update: if (isAdmin() || (isTeacher() && resource.data.centreId == userDoc().centreId && request.resource.data.centreId == userDoc().centreId && request.resource.data.markedBy == request.auth.uid)) &&
+        isValidAttendance(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Stock Entries ledger
     match /stockEntries/{entryId} {
-      allow read: if true;
-      allow create: if isSignedIn() && (isAdmin() || (request.resource.data.teacherId == request.auth.uid && isTeacherOfCentre(request.resource.data.centreId)));
-      allow update, delete: if isAdmin();
-    }
-
-    // Distribution Records ledger (Public Transparency: View meals served to children)
-    match /distributionRecords/{recordId} {
-      allow read: if true;
-      allow create: if isSignedIn() && (isAdmin() || (request.resource.data.teacherId == request.auth.uid && isTeacherOfCentre(request.resource.data.centreId)));
-      allow update, delete: if isAdmin();
-    }
-
-    // Inventory calculation / snapshot state (Public Transparency: View available stock)
-    match /inventory/{inventoryId} {
-      allow read: if true;
-      allow create, update: if isSignedIn() && (isAdmin() || isTeacherOfCentre(request.resource.data.centreId));
+      allow read: if isAdmin() ||
+        isOfficerForCentre(resource.data.centreId) ||
+        (isTeacher() && resource.data.centreId == userDoc().centreId) ||
+        isParentOfCentre(resource.data.centreId);
+      allow create: if (isAdmin() ||
+         (isTeacherOfCentre(request.resource.data.centreId) &&
+          request.resource.data.teacherId == request.auth.uid)) &&
+        isValidStockEntry(request.resource.data);
+      allow update: if isAdmin() && isValidStockEntry(request.resource.data);
       allow delete: if isAdmin();
     }
 
-    // Audit logs (immutable; read allowed for transparency / monitoring)
+    // Food Preparation records
+    match /foodPreparations/{prepId} {
+      allow read: if isAdmin() ||
+        isOfficerForCentre(resource.data.centreId) ||
+        (isTeacher() && resource.data.centreId == userDoc().centreId) ||
+        isParentOfCentre(resource.data.centreId);
+      allow create: if (isAdmin() ||
+         (isTeacherOfCentre(request.resource.data.centreId) &&
+          request.resource.data.recordedBy == request.auth.uid)) &&
+        isValidFoodPreparation(request.resource.data);
+      allow update: if (isAdmin() ||
+         (isTeacherOfCentre(resource.data.centreId) &&
+          request.resource.data.centreId == resource.data.centreId &&
+          request.resource.data.recordedBy == request.auth.uid)) &&
+        isValidFoodPreparation(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Distribution Records ledger
+    match /distributionRecords/{recordId} {
+      allow read: if isAdmin() ||
+        isOfficerForCentre(resource.data.centreId) ||
+        (isTeacher() && resource.data.centreId == userDoc().centreId) ||
+        isParentOfCentre(resource.data.centreId);
+      allow create: if (isAdmin() ||
+         (isTeacherOfCentre(request.resource.data.centreId) &&
+          request.resource.data.teacherId == request.auth.uid)) &&
+        isValidDistributionRecord(request.resource.data);
+      allow update: if isAdmin() && isValidDistributionRecord(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Inventory state
+    match /inventory/{inventoryId} {
+      allow read: if isAdmin() ||
+        isOfficerForCentre(resource.data.centreId) ||
+        (isTeacher() && resource.data.centreId == userDoc().centreId) ||
+        isParentOfCentre(resource.data.centreId);
+      allow create: if (isAdmin() || isTeacherOfCentre(request.resource.data.centreId)) &&
+        isValidInventoryItem(request.resource.data);
+      allow update: if (isAdmin() ||
+         (isTeacherOfCentre(resource.data.centreId) &&
+          request.resource.data.centreId == resource.data.centreId)) &&
+        isValidInventoryItem(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Notifications (Centre-scoped and Parent-child-scoped)
+    match /notifications/{notificationId} {
+      allow read: if isAdmin() ||
+        (isTeacher() && resource.data.centreId == userDoc().centreId) ||
+        (isParent() && (
+          resource.data.recipientUid == request.auth.uid ||
+          (resource.data.centreId == userDoc().centreId &&
+           resource.data.targetRole in ['parent', 'all'] &&
+           (!('studentId' in resource.data) || resource.data.studentId == null || isParentOfStudent(resource.data.studentId)))
+        ));
+      allow create: if (isAdmin() || isTeacherOfCentre(request.resource.data.centreId)) &&
+        isValidNotification(request.resource.data);
+      allow update: if isAdmin() ||
+        (isActiveUser() &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readBy']) &&
+         (isTeacherOfCentre(resource.data.centreId) ||
+          resource.data.recipientUid == request.auth.uid ||
+          isParentOfCentre(resource.data.centreId)));
+      allow delete: if isAdmin();
+    }
+
+    // Audit Logs (append-only, immutable)
     match /auditLogs/{logId} {
-      allow read: if true;
-      allow create: if isSignedIn();
-      allow update, delete: if false;
+      allow read: if isAdmin() ||
+        isOfficer() ||
+        (isTeacher() && resource.data.centreId == userDoc().centreId);
+      allow create: if isActiveUser() &&
+        isValidAuditLog(request.resource.data) &&
+        request.resource.data.userId == request.auth.uid;
+      allow update: if false;
+      allow delete: if false;
     }
   }
 }

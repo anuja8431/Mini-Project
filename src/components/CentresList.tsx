@@ -34,6 +34,7 @@ export interface CentresListProps {
   selectedCentreId?: string;
   onSelectCentre?: (centre: AnganwadiCentre) => void;
   inventory?: InventoryItem[];
+  centresProp?: AnganwadiCentre[];
 }
 
 export const CentresList: React.FC<CentresListProps> = ({
@@ -41,10 +42,11 @@ export const CentresList: React.FC<CentresListProps> = ({
   onRegisterNew,
   selectedCentreId,
   onSelectCentre,
-  inventory = []
+  inventory = [],
+  centresProp
 }) => {
-  const [centres, setCentres] = useState<AnganwadiCentre[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [centres, setCentres] = useState<AnganwadiCentre[]>(centresProp || []);
+  const [loading, setLoading] = useState(!centresProp);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -105,8 +107,13 @@ export const CentresList: React.FC<CentresListProps> = ({
   }, []);
 
   useEffect(() => {
-    fetchCentres();
-  }, [fetchCentres]);
+    if (centresProp) {
+      setCentres(centresProp);
+      setLoading(false);
+    } else {
+      fetchCentres();
+    }
+  }, [centresProp, fetchCentres]);
 
   // Expand/collapse an individual row to display inline contact details & recent audit logs
   const toggleRowExpand = async (centreId: string) => {

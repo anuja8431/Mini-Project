@@ -15,23 +15,15 @@ export const ErrorAlert: React.FC<ErrorAlertProps> = ({
   onClearLocalError,
   onSwitchToSignIn
 }) => {
-  const { authError, registrationError, clearAuthError, clearRegistrationError } = useAuth();
+  const { authError, clearAuthError } = useAuth();
 
-  // Determine which error message to display based on the active tab mode
-  const activeError =
-    localError ||
-    (mode === 'signup'
-      ? registrationError || authError
-      : mode === 'signin'
-      ? authError
-      : authError || registrationError);
+  const activeError = localError || authError;
 
   if (!activeError) return null;
 
   const handleDismiss = () => {
     if (onClearLocalError) onClearLocalError();
     clearAuthError();
-    clearRegistrationError();
   };
 
   const isAlreadyRegistered =

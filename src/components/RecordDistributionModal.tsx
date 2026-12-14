@@ -2,16 +2,28 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { addDistributionRecord, getInventory } from '../services/dataService';
 import { DistributionRecord, InventoryItem } from '../types';
+import { useLanguage } from '../context/LanguageContext';
 import { X, Utensils, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  centreId?: string;
+  centreName?: string;
+  district?: string;
 }
 
-export const RecordDistributionModal: React.FC<Props> = ({ isOpen, onClose, onSuccess }) => {
-  const { userProfile, selectedCentre } = useAuth();
+export const RecordDistributionModal: React.FC<Props> = ({
+  isOpen,
+  onClose,
+  onSuccess,
+  centreId: propCentreId,
+  centreName: propCentreName,
+  district: propDistrict
+}) => {
+  const { userProfile } = useAuth();
+  const { t } = useLanguage();
 
   const [availableItems, setAvailableItems] = useState<InventoryItem[]>([]);
   const [selectedItemName, setSelectedItemName] = useState<string>('');
@@ -23,19 +35,25 @@ export const RecordDistributionModal: React.FC<Props> = ({ isOpen, onClose, onSu
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const centreId = userProfile?.centreId || selectedCentre?.id;
-  const centreName = userProfile?.centreName || selectedCentre?.name;
+  const centreId = propCentreId || userProfile?.centreId || '';
+  const centreName = propCentreName || userProfile?.centreName || '';
+  const district = propDistrict || userProfile?.district;
 
   useEffect(() => {
     if (isOpen && centreId) {
-      getInventory(centreId).then((items) => {
-        setAvailableItems(items);
-        if (items.length > 0 && !selectedItemName) {
-          setSelectedItemName(items[0].foodItem);
-        }
-      });
+      getInventory(centreId)
+        .then((items) => {
+          setAvailableItems(items);
+          if (items.length > 0 && !selectedItemName) {
+            setSelectedItemName(items[0].foodItem);
+          }
+        })
+        .catch((err) => {
+          console.error('Failed to load inventory in modal:', err);
+          setError(t('common.error'));
+        });
     }
-  }, [isOpen, centreId]);
+  }, [isOpen, centreId, selectedItemName, t]);
 
   if (!isOpen) return null;
 
@@ -85,6 +103,7 @@ export const RecordDistributionModal: React.FC<Props> = ({ isOpen, onClose, onSu
         {
           centreId,
           centreName,
+          district,
           distributionDate,
           foodItem: selectedItemName,
           quantityDistributed: enteredQty,
@@ -92,10 +111,11 @@ export const RecordDistributionModal: React.FC<Props> = ({ isOpen, onClose, onSu
           childrenServed: childrenNum,
           mealType,
           remarks: remarks.trim() || undefined,
-          teacherId: userProfile?.uid || 'unknown_teacher',
+          teacherId: userProfile?.uid || '',
           teacherName: userProfile?.displayName || 'Anganwadi Worker'
         },
-        userProfile?.email || 'worker@anganwadi.gov.in'
+        userProfile?.email || '',
+        userProfile?.role || 'teacher'
       );
 
       onSuccess();
@@ -118,9 +138,9 @@ export const RecordDistributionModal: React.FC<Props> = ({ isOpen, onClose, onSu
               <Utensils className="w-5 h-5 text-amber-100" />
             </div>
             <div>
-              <h2 className="text-base font-bold">Update Daily Food Distribution</h2>
+              <h2 className="text-base font-bold">{t('modals.recordDistTitle')}</h2>
               <p className="text-xs text-amber-200">
-                Log meal prepared and distributed to beneficiary children
+                {t('modals.recordDistSubtitle')}
               </p>
             </div>
           </div>
@@ -144,28 +164,28 @@ export const RecordDistributionModal: React.FC<Props> = ({ isOpen, onClose, onSu
           {/* Centre Notice */}
           <div className="bg-stone-50 border border-stone-200 rounded-md p-2.5 flex justify-between items-center">
             <div>
-              <span className="text-[11px] text-stone-500 block">Anganwadi Centre</span>
+              <span className="text-[11px] text-stone-500 block">{t('common.centre')}</span>
               <span className="font-semibold text-stone-900 text-xs">{centreName}</span>
             </div>
             <span className="text-[10px] bg-amber-100 text-amber-900 font-semibold px-2 py-0.5 rounded">
-              Daily Feeding Log
+              {t('modals.dailyFeedingLog')}
             </span>
           </div>
 
           {/* Food Item Selection */}
           <div>
             <div className="flex justify-between items-center mb-1">
-              <label className="font-semibold text-stone-800">Select Available Food Item *</label>
+              <label className="font-semibold text-stone-800">{t('modals.selectFoodItem')} *</label>
               {currentItem && (
                 <span className="text-[11px] font-medium text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                  Current Stock: {availableStock} {unit}
+                  {t('stock.currentStock')}: {availableStock} {unit}
                 </span>
               )}
             </div>
 
             {availableItems.length === 0 ? (
               <div className="p-3 bg-amber-50 text-amber-800 border border-amber-200 rounded-md">
-                No food stock items found for this centre. Please record food stock received first.
+                {t('modals.noStockItems')}
               </div>
             ) : (
               <select
@@ -185,21 +205,21 @@ export const RecordDistributionModal: React.FC<Props> = ({ isOpen, onClose, onSu
           {/* Meal Type & Date */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block font-semibold text-stone-800 mb-1">Meal / Scheme Type *</label>
+              <label className="block font-semibold text-stone-800 mb-1">{t('stock.mealType')} *</label>
               <select
                 value={mealType}
                 onChange={(e) => setMealType(e.target.value as DistributionRecord['mealType'])}
                 className="w-full border border-stone-300 rounded-md px-3 py-2 bg-white focus:ring-2 focus:ring-amber-600 focus:outline-hidden"
               >
-                <option value="Hot Cooked Meal (Lunch)">Hot Cooked Meal (Lunch)</option>
-                <option value="Morning Snack">Morning Snack (Egg / Fruit)</option>
-                <option value="Evening Snack">Evening Snack</option>
-                <option value="Take Home Ration (THR)">Take Home Ration (THR)</option>
+                <option value="Hot Cooked Meal (Lunch)">{t('stock.mealTypes.Hot Cooked Meal (Lunch)')}</option>
+                <option value="Morning Snack">{t('stock.mealTypes.Morning Snack')}</option>
+                <option value="Evening Snack">{t('stock.mealTypes.Evening Snack')}</option>
+                <option value="Take Home Ration (THR)">{t('stock.mealTypes.Take Home Ration (THR)')}</option>
               </select>
             </div>
 
             <div>
-              <label className="block font-semibold text-stone-800 mb-1">Distribution Date *</label>
+              <label className="block font-semibold text-stone-800 mb-1">{t('stock.distributionDate')} *</label>
               <input
                 type="date"
                 value={distributionDate}
@@ -214,7 +234,7 @@ export const RecordDistributionModal: React.FC<Props> = ({ isOpen, onClose, onSu
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-stone-800 mb-1">
-                Quantity Distributed ({unit}) *
+                {t('modals.quantityDistributed')} ({unit}) *
               </label>
               <input
                 type="number"
@@ -234,7 +254,7 @@ export const RecordDistributionModal: React.FC<Props> = ({ isOpen, onClose, onSu
 
             <div>
               <label className="block font-semibold text-stone-800 mb-1">
-                Children Served *
+                {t('stock.childrenServed')} *
               </label>
               <input
                 type="number"
@@ -273,7 +293,7 @@ export const RecordDistributionModal: React.FC<Props> = ({ isOpen, onClose, onSu
           {/* Remarks */}
           <div>
             <label className="block font-semibold text-stone-800 mb-1">
-              Menu Description / Remarks (Optional)
+              {t('modals.menuRemarks')} ({t('common.optional')})
             </label>
             <input
               type="text"
@@ -292,14 +312,14 @@ export const RecordDistributionModal: React.FC<Props> = ({ isOpen, onClose, onSu
               disabled={isSubmitting}
               className="px-4 py-2 border border-stone-300 rounded-md hover:bg-stone-50 font-medium text-stone-700 transition-colors"
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               disabled={isSubmitting || isOverdraft || availableItems.length === 0}
               className="px-4 py-2 bg-amber-700 hover:bg-amber-800 text-white rounded-md font-semibold transition-colors disabled:opacity-50 shadow-xs"
             >
-              {isSubmitting ? 'Saving...' : 'Record Daily Distribution'}
+              {isSubmitting ? t('common.saving') : t('modals.recordDistributionBtn')}
             </button>
           </div>
         </form>

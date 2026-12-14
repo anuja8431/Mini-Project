@@ -1,17 +1,79 @@
-import { initializeApp } from 'firebase/app';
+import { initializeApp, getApps, FirebaseApp, FirebaseOptions } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
-import firebaseConfig from '../firebase-applet-config.json';
+import { getFunctions } from 'firebase/functions';
 
-// Initialize the Firebase app using configuration credentials
-export const app = initializeApp(firebaseConfig);
+/**
+ * Firebase configuration loaded from environment variables.
+ * Never hardcode private server credentials in frontend code.
+ * Required environment variables:
+ *   VITE_FIREBASE_API_KEY
+ *   VITE_FIREBASE_AUTH_DOMAIN
+ *   VITE_FIREBASE_PROJECT_ID
+ *   VITE_FIREBASE_STORAGE_BUCKET
+ *   VITE_FIREBASE_MESSAGING_SENDER_ID
+ *   VITE_FIREBASE_APP_ID
+ *   VITE_FIREBASE_DATABASE_ID
+ *   VITE_FIREBASE_MEASUREMENT_ID (optional)
+ */
+const requiredFirebaseConfigKeys = [
+  'VITE_FIREBASE_API_KEY',
+  'VITE_FIREBASE_AUTH_DOMAIN',
+  'VITE_FIREBASE_PROJECT_ID',
+  'VITE_FIREBASE_STORAGE_BUCKET',
+  'VITE_FIREBASE_MESSAGING_SENDER_ID',
+  'VITE_FIREBASE_APP_ID',
+] as const;
 
-// Initialize the Firestore instance with the dedicated database ID
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+function loadFirebaseConfig(): FirebaseOptions {
+  const missing = requiredFirebaseConfigKeys.filter((key) => !import.meta.env[key]);
+  if (missing.length > 0) {
+    throw new Error(
+      `Missing required Firebase configuration environment variables: ${missing.join(', ')}. ` +
+        'Please copy .env.example to .env and fill in your Firebase project values.'
+    );
+  }
 
-// Initialize Firebase Authentication and Google Provider
+  return {
+    apiKey: import.meta.env.VITE_FIREBASE_API_KEY!,
+    authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN!,
+    projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID!,
+    storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET!,
+    messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID!,
+    appId: import.meta.env.VITE_FIREBASE_APP_ID!,
+    measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || undefined,
+  };
+}
+
+/**
+ * Prevents duplicate Firebase initialization.
+ * Returns the existing app if already initialized, otherwise initializes a new one.
+ */
+function getOrInitializeApp(config: FirebaseOptions): FirebaseApp {
+  const existingApps = getApps();
+  if (existingApps.length > 0) {
+    return existingApps[0];
+  }
+  return initializeApp(config);
+}
+
+const firebaseConfig = loadFirebaseConfig();
+
+// Initialize the Firebase app using configuration credentials (with duplicate-init protection)
+export const app: FirebaseApp = getOrInitializeApp(firebaseConfig);
+
+// Initialize the Firestore instance (uses default DB unless a custom database ID is provided)
+const configuredDbId = import.meta.env.VITE_FIREBASE_DATABASE_ID;
+export const db =
+  configuredDbId && configuredDbId !== '(default)'
+    ? getFirestore(app, configuredDbId)
+    : getFirestore(app);
+
+// Initialize Firebase Authentication, Google Provider, and Cloud Functions
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
+export const functions = getFunctions(app);
 
 export enum OperationType {
   CREATE = 'create',
@@ -61,6 +123,30 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   throw new Error(JSON.stringify(errInfo));
 }
 
+/**
+ * Converts a Firestore write failure into a message suitable for display in the UI.
+ * The full diagnostic payload is still written to the console by handleFirestoreError.
+ */
+export function getReadableFirestoreError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  try {
+    const parsed = JSON.parse(raw) as { error?: string };
+    const detail = parsed.error || '';
+    if (detail.includes('permission-denied') || detail.includes('Missing or insufficient permissions')) {
+      return 'You do not have permission to perform this action. Please sign in with an authorized administrator account.';
+    }
+    if (detail.includes('offline') || detail.includes('network-request-failed')) {
+      return 'Unable to reach Firestore. Please check your internet connection and try again.';
+    }
+    if (detail.includes('Unsupported field value') || detail.includes('invalid data')) {
+      return 'The submitted details contain invalid data. Please review the form and try again.';
+    }
+    return detail || raw;
+  } catch {
+    return raw;
+  }
+}
+
 // Test connection on boot per Firebase guidelines
 export async function testConnection(): Promise<boolean> {
   try {
@@ -71,6 +157,7 @@ export async function testConnection(): Promise<boolean> {
       console.warn('Firebase client is offline or network restricted.');
       return false;
     }
-    return true;
+    // Re-throw so callers can distinguish connection failure from success
+    throw error;
   }
 }
