@@ -7,11 +7,14 @@ import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth, getRoleDashboardPath } from './context/AuthContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
+import { NotificationProvider } from './context/NotificationContext';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 import { PublicOnlyRoute } from './routes/PublicOnlyRoute';
 import { LoginPage } from './pages/LoginPage';
 import { UnauthorizedPage } from './pages/UnauthorizedPage';
 import { HelpCenter } from './components/HelpCenter';
+import { NotificationCenterPage } from './components/notifications/NotificationCenterPage';
+import { ComplaintsManagementPage } from './components/complaints/ComplaintsManagementPage';
 
 // Admin Interface
 import { AdminLayout } from './pages/admin/AdminLayout';
@@ -98,6 +101,8 @@ const AppRoutes: React.FC = () => {
           <Route path="users" element={<AdminUsersPage />} />
           <Route path="stock" element={<AdminStockPage />} />
           <Route path="reports" element={<AdminReportsPage />} />
+          <Route path="complaints" element={<ComplaintsManagementPage />} />
+          <Route path="notifications" element={<NotificationCenterPage />} />
           <Route path="audit" element={<AdminAuditPage />} />
           <Route path="help" element={<HelpCenter />} />
         </Route>
@@ -114,6 +119,7 @@ const AppRoutes: React.FC = () => {
           <Route path="preparation" element={<TeacherPreparationPage />} />
           <Route path="distributions" element={<TeacherDistributionPage />} />
           <Route path="corrections" element={<TeacherCorrectionsPage />} />
+          <Route path="complaints" element={<ComplaintsManagementPage />} />
           <Route path="notifications" element={<TeacherNotificationsPage />} />
           <Route path="help" element={<HelpCenter />} />
         </Route>
@@ -128,6 +134,7 @@ const AppRoutes: React.FC = () => {
           <Route path="attendance" element={<ParentAttendancePage />} />
           <Route path="distributions" element={<ParentDistributionsPage />} />
           <Route path="nutrition" element={<ParentNutritionPage />} />
+          <Route path="complaints" element={<ComplaintsManagementPage />} />
           <Route path="notifications" element={<ParentNotificationsPage />} />
           <Route path="help" element={<HelpCenter />} />
         </Route>
@@ -141,6 +148,8 @@ const AppRoutes: React.FC = () => {
           <Route path="centres" element={<OfficerCentresPage />} />
           <Route path="anomalies" element={<OfficerAnomaliesPage />} />
           <Route path="reports" element={<OfficerReportsPage />} />
+          <Route path="complaints" element={<ComplaintsManagementPage />} />
+          <Route path="notifications" element={<NotificationCenterPage />} />
           <Route path="help" element={<HelpCenter />} />
         </Route>
       </Route>
@@ -154,7 +163,9 @@ export default function App() {
   return (
     <LanguageProvider>
       <AuthProvider>
-        <AppRoutes />
+        <NotificationProvider>
+          <AppRoutes />
+        </NotificationProvider>
       </AuthProvider>
     </LanguageProvider>
   );

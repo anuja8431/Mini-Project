@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { getReadableFirestoreError } from '../../firebase';
 import {
   subscribeToCentre,
   subscribeToCentreStudents,
@@ -49,7 +50,7 @@ export function useTeacherData() {
       if (settled >= 4) setLoading(false);
     };
     const handleErr = (err: Error) => {
-      setError(err.message);
+      setError(getReadableFirestoreError(err));
       setLoading(false);
     };
 

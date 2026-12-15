@@ -19,6 +19,10 @@ export const UnauthorizedPage: React.FC = () => {
     message = t('auth.unauthorizedUnknown', { email });
   } else if (authStatus === 'unauthorized_unverified') {
     message = t('auth.unverifiedEmail');
+  } else if (authStatus === 'unauthorized_permission') {
+    message = t('auth.permissionError');
+  } else if (authStatus === 'auth_network_error') {
+    message = t('auth.networkError');
   }
 
   const handleSignOut = async () => {
@@ -30,7 +34,13 @@ export const UnauthorizedPage: React.FC = () => {
     <div className="min-h-screen bg-stone-100 flex flex-col">
       <div className="h-1.5 w-full bg-gradient-to-r from-orange-500 via-white to-emerald-600" />
       <header className="bg-white border-b border-stone-200 px-4 sm:px-8 py-3 flex items-center justify-between">
-        <span className="text-sm font-bold text-stone-900">{t('app.name')}</span>
+        <div className="flex items-center space-x-2.5">
+          <img
+            src="/images/yogya-aahar-logo.png"
+            alt={t('app.name')}
+            className="h-9 w-auto object-contain"
+          />
+        </div>
         <LanguageSelector />
       </header>
 

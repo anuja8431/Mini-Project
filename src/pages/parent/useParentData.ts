@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { getReadableFirestoreError } from '../../firebase';
 import {
   subscribeToLinkedStudents,
   subscribeToCentre,
@@ -57,7 +58,7 @@ export function useParentData() {
         setLoading(false);
       },
       (err) => {
-        setError(err.message);
+        setError(getReadableFirestoreError(err));
         setLoading(false);
       }
     );
@@ -78,7 +79,7 @@ export function useParentData() {
     const unsub = subscribeToStudentAttendance(
       selectedStudent.id,
       (records) => setAttendance(records),
-      (err) => setError(err.message)
+      (err) => setError(getReadableFirestoreError(err))
     );
     return () => unsub();
   }, [selectedStudent?.id]);
@@ -87,7 +88,7 @@ export function useParentData() {
   useEffect(() => {
     if (!centreId || !uid) return;
 
-    const handleErr = (err: Error) => setError(err.message);
+    const handleErr = (err: Error) => setError(getReadableFirestoreError(err));
 
     const unsubs = [
       subscribeToCentre(centreId, (c) => setCentre(c), handleErr),

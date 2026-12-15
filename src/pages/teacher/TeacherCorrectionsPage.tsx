@@ -3,7 +3,7 @@ import { FileCheck } from 'lucide-react';
 import { useTeacherData } from './useTeacherData';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { addAuditLog } from '../../services/dataService';
+import { addAuditLogStrict } from '../../services/dataService';
 import { getReadableFirestoreError } from '../../firebase';
 import { ToastBanner } from '../../components/shared/ToastBanner';
 
@@ -31,7 +31,7 @@ export const TeacherCorrectionsPage: React.FC = () => {
     setSaving(true);
     setFeedback(null);
     try {
-      await addAuditLog({
+      await addAuditLogStrict({
         centreId,
         action: 'CORRECTION_REQUESTED',
         details: `Teacher requested correction for ${target} on "${item.trim()}" at ${centreName}. Reason: ${reason.trim()}. Intended qty: ${qty.trim()}`,

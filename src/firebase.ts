@@ -2,6 +2,7 @@ import { initializeApp, getApps, FirebaseApp, FirebaseOptions } from 'firebase/a
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import { getFunctions } from 'firebase/functions';
+import { SupportedLanguage, translateKey } from './i18n';
 
 /**
  * Firebase configuration loaded from environment variables.
@@ -127,22 +128,39 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
  * Converts a Firestore write failure into a message suitable for display in the UI.
  * The full diagnostic payload is still written to the console by handleFirestoreError.
  */
+function getActiveLanguageForErrors(): SupportedLanguage {
+  try {
+    const saved = localStorage.getItem('yogya_aahar_language');
+    if (saved === 'en' || saved === 'kn' || saved === 'hi' || saved === 'mr') return saved;
+  } catch {
+    // ignore
+  }
+  return 'en';
+}
+
 export function getReadableFirestoreError(error: unknown): string {
+  const lang = getActiveLanguageForErrors();
   const raw = error instanceof Error ? error.message : String(error);
   try {
     const parsed = JSON.parse(raw) as { error?: string };
     const detail = parsed.error || '';
     if (detail.includes('permission-denied') || detail.includes('Missing or insufficient permissions')) {
-      return 'You do not have permission to perform this action. Please sign in with an authorized administrator account.';
+      return translateKey(lang, 'errors.permissionDenied');
     }
     if (detail.includes('offline') || detail.includes('network-request-failed')) {
-      return 'Unable to reach Firestore. Please check your internet connection and try again.';
+      return translateKey(lang, 'errors.offlineError');
     }
     if (detail.includes('Unsupported field value') || detail.includes('invalid data')) {
-      return 'The submitted details contain invalid data. Please review the form and try again.';
+      return translateKey(lang, 'errors.invalidDataError');
     }
     return detail || raw;
   } catch {
+    if (raw.includes('permission-denied') || raw.includes('Missing or insufficient permissions')) {
+      return translateKey(lang, 'errors.permissionDenied');
+    }
+    if (raw.includes('offline') || raw.includes('network-request-failed')) {
+      return translateKey(lang, 'errors.offlineError');
+    }
     return raw;
   }
 }

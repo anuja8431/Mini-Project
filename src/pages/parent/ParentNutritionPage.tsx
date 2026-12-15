@@ -34,46 +34,38 @@ export const ParentNutritionPage: React.FC = () => {
     const meals = [
       {
         slot: '07:30 AM',
-        title: isCatchUp
-          ? 'Warm Milk + Double-Scoop Fortified Balbhog Porridge'
-          : 'Warm Milk + Mashed Banana / Balbhog',
+        title: isCatchUp ? t('nutrition.meal1CatchUp') : t('nutrition.meal1Normal'),
         kcal: isCatchUp ? 220 : 160,
         protein: isCatchUp ? 6.5 : 5.0
       },
       {
         slot: '10:00 AM',
-        title: isVeg
-          ? 'Roasted Chana-Jaggery Laddoo + Sprouted Moong'
-          : '1 Boiled Farm Egg + Seasonal Fruit',
+        title: isVeg ? t('nutrition.meal2Veg') : t('nutrition.meal2Egg'),
         kcal: isCatchUp ? 180 : 130,
         protein: isVeg ? 5.8 : 7.0
       },
       {
         slot: '12:30 PM',
-        title: isCatchUp
-          ? 'Palak Arhar Dal Khichdi + 1.5 tsp Fortified Soybean Oil'
-          : 'Fortified Rice + Yellow Toor Dal + Seasonal Vegetables',
+        title: isCatchUp ? t('nutrition.meal3CatchUp') : t('nutrition.meal3Normal'),
         kcal: isCatchUp ? 400 : 340,
         protein: isCatchUp ? 10.0 : 8.5
       },
       {
         slot: '04:00 PM',
-        title: isCatchUp
-          ? '2 Balbhog Ghee-Jaggery Nutri-Laddoos'
-          : '1 Balbhog Nutri-Laddoo + Guava / Papaya',
+        title: isCatchUp ? t('nutrition.meal4CatchUp') : t('nutrition.meal4Normal'),
         kcal: isCatchUp ? 250 : 185,
         protein: isCatchUp ? 5.5 : 4.2
       },
       {
         slot: '07:30 PM',
-        title: 'Soft Roti / Rice with Thick Moong Dal & Greens',
+        title: t('nutrition.meal5'),
         kcal: isCatchUp ? 290 : 250,
         protein: isCatchUp ? 7.0 : 6.0
       }
     ];
 
     return { zScore, isCatchUp, dailyKcal, dailyProtein, meals };
-  }, [selectedStudent]);
+  }, [selectedStudent, t]);
 
   if (loading) {
     return <div className="p-8 text-center text-xs text-stone-500">{t('common.loading')}</div>;
@@ -89,13 +81,20 @@ export const ParentNutritionPage: React.FC = () => {
 
   const handleDownload = () => {
     const lines = [
-      `YOGYA AAHAR — ICDS NUTRITION PLAN`,
-      `Child: ${selectedStudent.name} (${selectedStudent.poshanId})`,
-      `Centre: ${centre?.name || ''}`,
-      `Weight: ${selectedStudent.weightKg} kg | Height: ${selectedStudent.heightCm} cm | WHO Z-Score: ${plan.zScore} SD`,
-      `Daily Target: ${plan.dailyKcal} kcal | ${plan.dailyProtein}g Protein`,
+      t('nutrition.planHeader'),
+      `${t('nutrition.childLabel')}: ${selectedStudent.name} (${selectedStudent.poshanId})`,
+      `${t('nutrition.centreLabel')}: ${centre?.name || ''}`,
+      t('nutrition.measurementsLabel', {
+        w: selectedStudent.weightKg,
+        h: selectedStudent.heightCm,
+        z: plan.zScore
+      }),
+      t('nutrition.dailyTargetLabel', {
+        kcal: plan.dailyKcal,
+        protein: plan.dailyProtein
+      }),
       '',
-      ...plan.meals.map((m) => `- [${m.slot}] ${m.title} (${m.kcal} kcal, ${m.protein}g protein)`)
+      ...plan.meals.map((m) => `- [${m.slot}] ${m.title} (${m.kcal} kcal, ${m.protein} ${t('nutrition.proteinUnit')})`)
     ];
     const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -143,7 +142,7 @@ export const ParentNutritionPage: React.FC = () => {
             className="inline-flex items-center space-x-1.5 bg-white text-stone-900 hover:bg-stone-100 px-3.5 py-2 rounded-xl text-xs font-bold"
           >
             <Download className="w-4 h-4 text-emerald-700" />
-            <span>{t('common.exportCsv').replace('CSV', 'TXT')}</span>
+            <span>{t('nutrition.exportTxt')}</span>
           </button>
         </div>
       </div>
@@ -151,27 +150,27 @@ export const ParentNutritionPage: React.FC = () => {
       {/* Growth Status & Daily Targets */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs">
-          <div className="text-xs text-stone-500">WHO Status</div>
+          <div className="text-xs text-stone-500">{t('nutrition.whoStatus')}</div>
           <div className="mt-1 flex items-center space-x-1.5 font-bold text-sm">
             {plan.isCatchUp ? (
               <>
                 <AlertTriangle className="w-4 h-4 text-amber-600" />
-                <span className="text-amber-800">Catch-Up Plan ({plan.zScore} SD)</span>
+                <span className="text-amber-800">{t('nutrition.catchUpPlan')} ({plan.zScore} SD)</span>
               </>
             ) : (
               <>
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span className="text-emerald-800">Normal Growth ({plan.zScore} SD)</span>
+                <span className="text-emerald-800">{t('nutrition.normalGrowth')} ({plan.zScore} SD)</span>
               </>
             )}
           </div>
         </div>
         <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs">
-          <div className="text-xs text-stone-500">Daily Energy Target</div>
+          <div className="text-xs text-stone-500">{t('nutrition.dailyEnergyTarget')}</div>
           <div className="text-2xl font-bold text-stone-900 mt-1">{plan.dailyKcal} kcal</div>
         </div>
         <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs">
-          <div className="text-xs text-stone-500">Daily Protein Target</div>
+          <div className="text-xs text-stone-500">{t('nutrition.dailyProteinTarget')}</div>
           <div className="text-2xl font-bold text-stone-900 mt-1">{plan.dailyProtein} g</div>
         </div>
       </div>
@@ -187,7 +186,7 @@ export const ParentNutritionPage: React.FC = () => {
               <div className="font-bold text-stone-900 mt-1">{meal.title}</div>
             </div>
             <div className="font-mono text-stone-600 shrink-0">
-              {meal.kcal} kcal • {meal.protein}g protein
+              {meal.kcal} kcal • {meal.protein} {t('nutrition.proteinUnit')}
             </div>
           </div>
         ))}
@@ -205,7 +204,7 @@ export const ParentNutritionPage: React.FC = () => {
                 key={i.id}
                 className="bg-white border border-stone-200 px-2.5 py-1 rounded-lg font-medium"
               >
-                {i.foodItem}: {i.currentStock} {i.unit}
+                {i.foodItem}: {i.currentStock} {t(`stock.units.${i.unit}`, i.unit)}
               </span>
             ))}
           </div>

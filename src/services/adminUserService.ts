@@ -223,6 +223,17 @@ export async function updateUserAssignment(
       }
     }
 
+    // Sync assignedTeacherId / assignedTeacherName on centre when assigning a teacher
+    const nextRole = updates.role || targetUser.role;
+    const nextCentreId = updates.centreId !== undefined ? updates.centreId : targetUser.centreId;
+    if (nextRole === 'teacher' && nextCentreId) {
+      await updateDoc(doc(db, 'centres', nextCentreId), {
+        assignedTeacherId: targetUser.uid,
+        assignedTeacherName: targetUser.displayName,
+        updatedAt: now
+      }).catch(() => {});
+    }
+
     await addAuditLog({
       centreId: updates.centreId || targetUser.centreId || undefined,
       action:

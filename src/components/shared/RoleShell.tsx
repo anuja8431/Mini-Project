@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import {
-  Building2,
   LogOut,
   Menu,
   X,
@@ -11,6 +10,8 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { LanguageSelector } from '../LanguageSelector';
+import { NotificationBell } from '../notifications/NotificationBell';
+import { NotificationToastStack } from '../notifications/NotificationToastStack';
 
 export interface RoleNavItem {
   to: string;
@@ -61,13 +62,17 @@ export const RoleShell: React.FC<RoleShellProps> = ({
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               className="lg:hidden p-2 rounded-lg text-stone-600 hover:bg-stone-100"
-              aria-label="Toggle navigation"
+              aria-label={t('common.toggleNavigation')}
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
 
-            <div className={`w-9 h-9 rounded-xl ${theme.accentBg} text-white flex items-center justify-center shrink-0 shadow-xs`}>
-              <Building2 className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-white border border-stone-200 p-1 flex items-center justify-center shrink-0 shadow-2xs">
+              <img
+                src="/images/yogya-aahar-mark.png"
+                alt={t('app.name')}
+                className="w-full h-full object-contain"
+              />
             </div>
 
             <div className="min-w-0">
@@ -87,6 +92,7 @@ export const RoleShell: React.FC<RoleShellProps> = ({
           </div>
 
           <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
+            <NotificationBell />
             <LanguageSelector />
 
             <div className="hidden md:flex items-center space-x-2 pl-2 border-l border-stone-200">
@@ -243,6 +249,9 @@ export const RoleShell: React.FC<RoleShellProps> = ({
           </footer>
         </div>
       </div>
+
+      {/* Real-time Role-Isolated Notification Toast Popups */}
+      <NotificationToastStack />
     </div>
   );
 };

@@ -31,6 +31,9 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) 
     authStatus === 'unauthorized_unknown' ||
     authStatus === 'unauthorized_inactive' ||
     authStatus === 'unauthorized_unverified' ||
+    authStatus === 'unauthorized_role' ||
+    authStatus === 'unauthorized_permission' ||
+    authStatus === 'auth_network_error' ||
     !userProfile ||
     !userProfile.active
   ) {

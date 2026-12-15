@@ -24,13 +24,15 @@ export const CentreModal: React.FC<Props> = ({
 
   const [code, setCode] = useState(centreToEdit?.code || '');
   const [name, setName] = useState(centreToEdit?.name || '');
-  const [district, setDistrict] = useState(centreToEdit?.district || 'Varanasi');
-  const [taluka, setTaluka] = useState(centreToEdit?.taluka || 'Pindra');
+  const [locality, setLocality] = useState(centreToEdit?.locality || '');
+  const [district, setDistrict] = useState(centreToEdit?.district || 'Belagavi');
+  const [taluka, setTaluka] = useState(centreToEdit?.taluka || 'Belagavi');
   const [village, setVillage] = useState(centreToEdit?.village || '');
+  const [pinCode, setPinCode] = useState(centreToEdit?.pinCode || '');
   const [address, setAddress] = useState(centreToEdit?.address || '');
-  const [childrenCount, setChildrenCount] = useState(centreToEdit?.childrenCount?.toString() || '40');
+  const [childrenCount, setChildrenCount] = useState(centreToEdit?.childrenCount?.toString() || '3');
   const [contactPhone, setContactPhone] = useState(centreToEdit?.contactPhone || '+91 ');
-  const [supervisorName, setSupervisorName] = useState(centreToEdit?.supervisorName || 'Kavita Verma');
+  const [supervisorName, setSupervisorName] = useState(centreToEdit?.supervisorName || '');
   const [active, setActive] = useState(centreToEdit?.active ?? true);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -42,13 +44,15 @@ export const CentreModal: React.FC<Props> = ({
     if (!isOpen) return;
     setCode(centreToEdit?.code || '');
     setName(centreToEdit?.name || '');
-    setDistrict(centreToEdit?.district || 'Varanasi');
-    setTaluka(centreToEdit?.taluka || 'Pindra');
+    setLocality(centreToEdit?.locality || '');
+    setDistrict(centreToEdit?.district || 'Belagavi');
+    setTaluka(centreToEdit?.taluka || 'Belagavi');
     setVillage(centreToEdit?.village || '');
+    setPinCode(centreToEdit?.pinCode || '');
     setAddress(centreToEdit?.address || '');
-    setChildrenCount(centreToEdit?.childrenCount?.toString() || '40');
+    setChildrenCount(centreToEdit?.childrenCount?.toString() || '3');
     setContactPhone(centreToEdit?.contactPhone || '+91 ');
-    setSupervisorName(centreToEdit?.supervisorName || 'Kavita Verma');
+    setSupervisorName(centreToEdit?.supervisorName || '');
     setActive(centreToEdit?.active ?? true);
     setError(null);
     setIsSubmitting(false);
@@ -61,13 +65,13 @@ export const CentreModal: React.FC<Props> = ({
     setError(null);
 
     if (!code.trim() || !name.trim() || !district.trim() || !taluka.trim() || !address.trim()) {
-      setError('Please fill in all mandatory fields.');
+      setError(t('validation.requiredField'));
       return;
     }
 
     const count = parseInt(childrenCount, 10);
     if (isNaN(count) || count <= 0) {
-      setError('Please provide a valid sanctioned children strength.');
+      setError(t('validation.validSanctionedStrength'));
       return;
     }
 
@@ -76,9 +80,11 @@ export const CentreModal: React.FC<Props> = ({
       const payload: Partial<AnganwadiCentre> = {
         code: code.trim().toUpperCase(),
         name: name.trim(),
+        locality: locality.trim() || undefined,
         district: district.trim(),
         taluka: taluka.trim(),
         village: village.trim(),
+        pinCode: pinCode.trim() || undefined,
         address: address.trim(),
         childrenCount: count,
         contactPhone: contactPhone.trim(),
@@ -145,7 +151,7 @@ export const CentreModal: React.FC<Props> = ({
               <label className="block font-semibold text-stone-800 mb-1">{t('modals.centreCode')} *</label>
               <input
                 type="text"
-                placeholder="AWC-VAR-108"
+                placeholder={t('modals.placeholders.centreCode')}
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 className="w-full border border-stone-300 rounded-md px-3 py-2 uppercase focus:ring-2 focus:ring-emerald-700 focus:outline-hidden"
@@ -156,7 +162,7 @@ export const CentreModal: React.FC<Props> = ({
               <label className="block font-semibold text-stone-800 mb-1">{t('modals.centreName')} *</label>
               <input
                 type="text"
-                placeholder="e.g. Meerapur Anganwadi Centre"
+                placeholder={t('modals.placeholders.centreName')}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="w-full border border-stone-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-700 focus:outline-hidden"
@@ -195,7 +201,7 @@ export const CentreModal: React.FC<Props> = ({
               <label className="block font-semibold text-stone-800 mb-1">{t('common.village')}</label>
               <input
                 type="text"
-                placeholder="e.g. Meerapur Village"
+                placeholder={t('modals.placeholders.village')}
                 value={village}
                 onChange={(e) => setVillage(e.target.value)}
                 className="w-full border border-stone-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-700 focus:outline-hidden"
@@ -220,7 +226,7 @@ export const CentreModal: React.FC<Props> = ({
             <label className="block font-semibold text-stone-800 mb-1">{t('modals.fullAddress')} *</label>
             <input
               type="text"
-              placeholder="e.g. Near Panchayat Bhavan, Meerapur"
+              placeholder={t('modals.placeholders.address')}
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               className="w-full border border-stone-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-700 focus:outline-hidden"

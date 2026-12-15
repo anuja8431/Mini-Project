@@ -124,7 +124,7 @@ export const AdminAuditPage: React.FC = () => {
                         {formatDateTime(log.timestamp)}
                       </span>
                       <span className="text-[10px] uppercase font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                        {log.userRole}
+                        {t(`roles.${log.userRole}`, log.userRole)}
                       </span>
                     </div>
                     <p className="text-stone-800 font-medium">{log.details}</p>

@@ -1,15 +1,29 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, Package, Clock, AlertTriangle, Printer } from 'lucide-react';
+import { Building2, Package, Clock, AlertTriangle, Printer, Users, ClipboardCheck } from 'lucide-react';
 import { useOfficerData } from './useOfficerData';
 import { useLanguage } from '../../context/LanguageContext';
 import { ToastBanner } from '../../components/shared/ToastBanner';
+import { BelagaviCentresMap } from '../../components/BelagaviCentresMap';
+import { CentreDetailModal } from '../../components/CentreDetailModal';
+import { AnganwadiCentre } from '../../types';
 
 export const OfficerOverviewPage: React.FC = () => {
-  const { officerDistrict, centres, stockEntries, distributions, inventory, anomalies, loading, error } =
-    useOfficerData();
+  const {
+    officerDistrict,
+    centres,
+    stockEntries,
+    distributions,
+    inventory,
+    students,
+    attendance,
+    anomalies,
+    loading,
+    error
+  } = useOfficerData();
   const { t, formatNumber } = useLanguage();
   const navigate = useNavigate();
+  const [detailCentre, setDetailCentre] = useState<AnganwadiCentre | null>(null);
 
   if (loading) {
     return (
@@ -24,7 +38,13 @@ export const OfficerOverviewPage: React.FC = () => {
     );
   }
 
-  const totalChildren = centres.reduce((sum, c) => sum + (c.childrenCount || 0), 0);
+  const totalChildren =
+    students.length > 0
+      ? students.filter((s) => s.active).length
+      : centres.reduce((sum, c) => sum + (c.childrenCount || 0), 0);
+  const totalPresent = attendance.filter((a) => a.status === 'present').length;
+  const attendancePct =
+    attendance.length > 0 ? Math.round((totalPresent / attendance.length) * 100) : 0;
   const totalInflowKg = stockEntries
     .filter((s) => s.unit === 'kg')
     .reduce((sum, s) => sum + s.quantity, 0);
@@ -62,7 +82,7 @@ export const OfficerOverviewPage: React.FC = () => {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-stone-500">
@@ -79,15 +99,37 @@ export const OfficerOverviewPage: React.FC = () => {
         <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-stone-500">
+              {t('dashboard.admin.totalChildren')}
+            </span>
+            <Users className="w-4 h-4 text-amber-700" />
+          </div>
+          <div className="mt-2 text-2xl font-bold text-stone-900">{formatNumber(totalChildren)}</div>
+          <div className="text-[11px] text-stone-400 mt-1">
+            {attendance.length > 0 ? (
+              <span className="inline-flex items-center space-x-1 text-emerald-700 font-medium">
+                <ClipboardCheck className="w-3 h-3" />
+                <span>{attendancePct}% {t('dashboard.teacher.present')}</span>
+              </span>
+            ) : (
+              t('common.active')
+            )}
+          </div>
+        </div>
+
+        <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-stone-500">
               {t('dashboard.officer.grainsReserve')}
             </span>
             <Package className="w-4 h-4 text-emerald-700" />
           </div>
           <div className="mt-2 text-2xl font-bold text-stone-900">
-            {formatNumber(totalReserveKg)} <span className="text-xs font-normal">{t('stock.units.kg')}</span>
+            {formatNumber(Number(totalReserveKg.toFixed(2)))}{' '}
+            <span className="text-xs font-normal">{t('stock.units.kg')}</span>
           </div>
           <div className="text-[11px] text-stone-400 mt-1">
-            {formatNumber(totalInflowKg)} / {formatNumber(totalDistKg)} {t('stock.units.kg')}
+            {formatNumber(Number(totalInflowKg.toFixed(2)))} /{' '}
+            {formatNumber(Number(totalDistKg.toFixed(2)))} {t('stock.units.kg')}
           </div>
         </div>
 
@@ -130,6 +172,13 @@ export const OfficerOverviewPage: React.FC = () => {
         </button>
       </div>
 
+      {/* Map-based Monitoring */}
+      <BelagaviCentresMap
+        centres={centres}
+        students={students}
+        onOpenCentreDetails={(c) => setDetailCentre(c)}
+      />
+
       {/* Quick Anomalies Summary */}
       <div className="bg-white rounded-2xl border border-stone-200 shadow-2xs p-5 space-y-3">
         <div className="flex items-center justify-between">
@@ -161,12 +210,26 @@ export const OfficerOverviewPage: React.FC = () => {
                 }`}
               >
                 <div className="font-bold">{a.centreName}</div>
-                <div className="mt-0.5">{a.message}</div>
+                <div className="mt-0.5">
+                  {a.messageKey
+                    ? t(a.messageKey, {
+                        ...a.messageParams,
+                        unit: a.messageParams?.unit
+                          ? t(`stock.units.${a.messageParams.unit}`, String(a.messageParams.unit))
+                          : ''
+                      })
+                    : a.message}
+                </div>
               </div>
             ))}
           </div>
         )}
       </div>
+      <CentreDetailModal
+        isOpen={Boolean(detailCentre)}
+        centre={detailCentre}
+        onClose={() => setDetailCentre(null)}
+      />
     </div>
   );
 };

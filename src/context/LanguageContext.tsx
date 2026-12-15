@@ -30,7 +30,7 @@ interface LanguageContextType {
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 function isSupportedLanguage(val: string | null): val is SupportedLanguage {
-  return val === 'en' || val === 'kn' || val === 'hi';
+  return val === 'en' || val === 'kn' || val === 'hi' || val === 'mr';
 }
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { addStockEntry } from '../services/dataService';
+import { getReadableFirestoreError } from '../firebase';
 import { AnganwadiCentre, StockEntry } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { X, PackagePlus, AlertCircle, Bell } from 'lucide-react';
@@ -117,7 +118,7 @@ export const RecordStockModal: React.FC<Props> = ({
       onClose();
     } catch (err) {
       console.error(err);
-      setError(err instanceof Error ? err.message : t('common.error'));
+      setError(getReadableFirestoreError(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -179,7 +180,7 @@ export const RecordStockModal: React.FC<Props> = ({
             >
               {COMMON_FOOD_ITEMS.map((item) => (
                 <option key={item.name} value={item.name}>
-                  {item.name} ({item.category})
+                  {item.name} ({t(`stock.categories.${item.category}`, item.category)})
                 </option>
               ))}
               <option value="Other">+ {t('modals.customItem')}</option>
@@ -191,7 +192,7 @@ export const RecordStockModal: React.FC<Props> = ({
               <label className="block font-semibold text-stone-800 mb-1">{t('modals.specifyFoodItem')} *</label>
               <input
                 type="text"
-                placeholder="e.g. Ragi Flour, Milk Powder"
+                placeholder={t('modals.placeholders.customFoodItem')}
                 value={customItem}
                 onChange={(e) => setCustomItem(e.target.value)}
                 className="w-full border border-stone-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-600 focus:outline-hidden"
@@ -209,13 +210,13 @@ export const RecordStockModal: React.FC<Props> = ({
                 onChange={(e) => setCategory(e.target.value as StockEntry['category'])}
                 className="w-full border border-stone-300 rounded-md px-3 py-2 bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-hidden"
               >
-                <option value="Grains">Grains (Rice, Wheat)</option>
-                <option value="Pulses">Pulses / Dal</option>
-                <option value="Dairy & Eggs">Dairy & Eggs</option>
-                <option value="Oil & Fats">Oil & Fats</option>
-                <option value="Fortified Mix">Fortified Mix / THR</option>
-                <option value="Vegetables & Fruits">Vegetables & Fruits</option>
-                <option value="Other">Other</option>
+                <option value="Grains">{t('stock.categories.Grains')}</option>
+                <option value="Pulses">{t('stock.categories.Pulses')}</option>
+                <option value="Dairy & Eggs">{t('stock.categories.Dairy & Eggs')}</option>
+                <option value="Oil & Fats">{t('stock.categories.Oil & Fats')}</option>
+                <option value="Fortified Mix">{t('stock.categories.Fortified Mix')}</option>
+                <option value="Vegetables & Fruits">{t('stock.categories.Vegetables & Fruits')}</option>
+                <option value="Other">{t('stock.categories.Other')}</option>
               </select>
             </div>
 
@@ -226,11 +227,11 @@ export const RecordStockModal: React.FC<Props> = ({
                 onChange={(e) => setUnit(e.target.value as StockEntry['unit'])}
                 className="w-full border border-stone-300 rounded-md px-3 py-2 bg-white focus:ring-2 focus:ring-emerald-600 focus:outline-hidden"
               >
-                <option value="kg">Kilograms (kg)</option>
-                <option value="litres">Litres (L)</option>
-                <option value="packets">Packets</option>
-                <option value="units">Units / Pieces</option>
-                <option value="quintals">Quintals</option>
+                <option value="kg">{t('stock.unitOptions.kg')}</option>
+                <option value="litres">{t('stock.unitOptions.litres')}</option>
+                <option value="packets">{t('stock.unitOptions.packets')}</option>
+                <option value="units">{t('stock.unitOptions.units')}</option>
+                <option value="quintals">{t('stock.unitOptions.quintals')}</option>
               </select>
             </div>
           </div>
@@ -243,7 +244,7 @@ export const RecordStockModal: React.FC<Props> = ({
                 type="number"
                 step="any"
                 min="0.1"
-                placeholder="e.g. 50"
+                placeholder="50"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
                 className="w-full border border-stone-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-600 focus:outline-hidden"
@@ -270,7 +271,7 @@ export const RecordStockModal: React.FC<Props> = ({
             </label>
             <input
               type="text"
-              placeholder="e.g. FCI-UP-VAR-9021 / PM POSHAN Consignment #4"
+              placeholder={t('modals.placeholders.supplyRef')}
               value={supplyReference}
               onChange={(e) => setSupplyReference(e.target.value)}
               className="w-full border border-stone-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-600 focus:outline-hidden"
@@ -285,7 +286,7 @@ export const RecordStockModal: React.FC<Props> = ({
             </label>
             <textarea
               rows={2}
-              placeholder="e.g. Sealed bags in sound condition, moisture checked"
+              placeholder={t('modals.placeholders.stockRemarks')}
               value={remarks}
               onChange={(e) => setRemarks(e.target.value)}
               className="w-full border border-stone-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-emerald-600 focus:outline-hidden"

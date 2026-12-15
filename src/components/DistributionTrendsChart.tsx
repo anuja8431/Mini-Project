@@ -17,6 +17,7 @@ import {
   Cell
 } from 'recharts';
 import { AnganwadiCentre, DistributionRecord, InventoryItem, StockEntry } from '../types';
+import { useLanguage } from '../context/LanguageContext';
 import {
   TrendingUp,
   TrendingDown,
@@ -46,6 +47,7 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
   inventory,
   stockEntries
 }) => {
+  const { t, formatNumber, currentLanguageOption } = useLanguage();
   const [timeRange, setTimeRange] = useState<7 | 14 | 30>(30);
   const [selectedCentreFilter, setSelectedCentreFilter] = useState<string>('ALL');
   const [chartMetric, setChartMetric] = useState<'quantity' | 'children'>('quantity');
@@ -56,6 +58,7 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
       date: string;
       fullDate: string;
       dayOfWeek: string;
+      isSunday: boolean;
       distributedKg: number;
       childrenServed: number;
       hotCookedMealKg: number;
@@ -66,13 +69,15 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
     }[] = [];
 
     const now = new Date();
+    const locale = currentLanguageOption?.localeTag || 'en-IN';
     // Build days backwards from today
     for (let i = timeRange - 1; i >= 0; i--) {
       const d = new Date(now);
       d.setDate(d.getDate() - i);
       const fullDate = d.toISOString().slice(0, 10);
-      const displayDate = `${d.getDate()} ${d.toLocaleString('default', { month: 'short' })}`;
-      const dayOfWeek = d.toLocaleString('default', { weekday: 'short' });
+      const displayDate = `${formatNumber(d.getDate())} ${d.toLocaleString(locale, { month: 'short' })}`;
+      const dayOfWeek = d.toLocaleString(locale, { weekday: 'short' });
+      const isSunday = d.getDay() === 0;
 
       // Match distributions for this day
       const dayRecords = distributions.filter((rec) => {
@@ -121,6 +126,7 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
         date: displayDate,
         fullDate,
         dayOfWeek,
+        isSunday,
         distributedKg,
         childrenServed,
         hotCookedMealKg,
@@ -132,7 +138,7 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
     }
 
     return dataPoints;
-  }, [timeRange, selectedCentreFilter, distributions]);
+  }, [timeRange, selectedCentreFilter, distributions, currentLanguageOption?.localeTag, formatNumber]);
 
   // Aggregate stats across the selected window
   const totalWindowKg = useMemo(
@@ -198,17 +204,17 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
     );
 
     const list = [
-      { name: 'Hot Cooked Meals (Lunch)', value: totalHCM, color: '#047857' }, // Emerald 700
-      { name: 'Morning Snacks (Protein/Eggs)', value: totalSnacks, color: '#d97706' }, // Amber 600
-      { name: 'Take Home Ration (THR)', value: totalTHR, color: '#0284c7' } // Sky 600
+      { name: t('charts.hcmPie'), value: totalHCM, color: '#047857' }, // Emerald 700
+      { name: t('charts.snacksPie'), value: totalSnacks, color: '#d97706' }, // Amber 600
+      { name: t('charts.thrPie'), value: totalTHR, color: '#0284c7' } // Sky 600
     ];
 
     if (totalOther > 0) {
-      list.push({ name: 'Other Nutrition', value: totalOther, color: '#64748b' });
+      list.push({ name: t('charts.otherPie'), value: totalOther, color: '#64748b' });
     }
 
     return list.filter((item) => item.value > 0);
-  }, [timeSeriesData, totalWindowKg]);
+  }, [timeSeriesData, totalWindowKg, t]);
 
   // Irregularities & Pattern Detections
   const anomaliesReport = useMemo(() => {
@@ -221,25 +227,24 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
 
     // 1. Missing days (Zero distributions on weekdays)
     const zeroDays = timeSeriesData.filter((d) => {
-      const isWeekend = d.dayOfWeek === 'Sun';
-      return d.distributedKg === 0 && !isWeekend;
+      return d.distributedKg === 0 && !d.isSunday;
     });
 
     if (zeroDays.length > 0) {
       items.push({
         type: 'irregularity',
-        title: `${zeroDays.length} Working Day(s) with Zero Recorded Feeding`,
-        desc: `Working days observed without recorded meals across ${
-          selectedCentreFilter === 'ALL' ? 'centres' : 'this centre'
-        }. May indicate delivery stock-outs or unlogged attendance.`,
-        metric: `${zeroDays.length} days`
+        title: t('charts.zeroDaysTitle', { count: zeroDays.length }),
+        desc: t('charts.zeroDaysDesc', {
+          scope: selectedCentreFilter === 'ALL' ? t('charts.centresLabel') : t('charts.thisCentreLabel')
+        }),
+        metric: t('charts.daysSuffix', { count: zeroDays.length })
       });
     } else {
       items.push({
         type: 'positive',
-        title: 'Consistent Daily Nutrition Delivery',
-        desc: 'Food distribution records are continuously logged across all tracked working days without gaps.',
-        metric: '100% Continuity'
+        title: t('charts.consistentTitle'),
+        desc: t('charts.consistentDesc'),
+        metric: t('charts.continuity100')
       });
     }
 
@@ -250,12 +255,14 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
     if (inactiveCentres.length > 0) {
       items.push({
         type: 'warning',
-        title: `${inactiveCentres.length} Active Centre(s) with 0kg Distributed in ${timeRange} Days`,
-        desc: `Centres like ${inactiveCentres
-          .map((c) => c.name)
-          .slice(0, 2)
-          .join(', ')} have not logged any meals despite being marked operational.`,
-        metric: 'Immediate Inspection'
+        title: t('charts.stalledTitle', { count: inactiveCentres.length, days: timeRange }),
+        desc: t('charts.stalledDesc', {
+          names: inactiveCentres
+            .map((c) => c.name)
+            .slice(0, 2)
+            .join(', ')
+        }),
+        metric: t('charts.immediateInspection')
       });
     }
 
@@ -264,9 +271,9 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
     if (maxDay && maxDay.distributedKg > averageDailyKg * 2.2 && averageDailyKg > 0) {
       items.push({
         type: 'warning',
-        title: `Consumption Surge on ${maxDay.date} (${maxDay.distributedKg} kg)`,
-        desc: `Distribution peaked at ${maxDay.distributedKg} kg (>220% of the ${averageDailyKg} kg daily baseline), typically indicating special supplementary ration drives or bulk reconciliation.`,
-        metric: 'Surge Logged'
+        title: t('charts.surgeTitle', { date: maxDay.date, kg: maxDay.distributedKg }),
+        desc: t('charts.surgeDesc', { kg: maxDay.distributedKg, avg: averageDailyKg }),
+        metric: t('charts.surgeLogged')
       });
     }
 
@@ -278,17 +285,19 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
     if (centresAtRisk.length > 0) {
       items.push({
         type: 'warning',
-        title: `${centresAtRisk.length} Centre(s) Below 4-Day Buffer Stock`,
-        desc: `Food grain reserves at ${centresAtRisk
-          .map((c) => c.name)
-          .slice(0, 2)
-          .join(', ')} require urgent depot replenishment.`,
-        metric: 'Replenish'
+        title: t('charts.bufferRiskTitle', { count: centresAtRisk.length }),
+        desc: t('charts.bufferRiskDesc', {
+          names: centresAtRisk
+            .map((c) => c.name)
+            .slice(0, 2)
+            .join(', ')
+        }),
+        metric: t('charts.replenishMetric')
       });
     }
 
     return items;
-  }, [timeSeriesData, centreComparisonData, averageDailyKg, timeRange, selectedCentreFilter]);
+  }, [timeSeriesData, centreComparisonData, averageDailyKg, timeRange, selectedCentreFilter, t]);
 
   return (
     <div className="space-y-6">
@@ -298,15 +307,15 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
           <div>
             <div className="flex items-center space-x-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                ICDS POSHAN TREND INTELLIGENCE
+                {t('charts.badge')}
               </span>
-              <span className="text-[11px] text-stone-400">Recharts Analytics</span>
+              <span className="text-[11px] text-stone-400">{t('charts.engineLabel')}</span>
             </div>
             <h3 className="text-base font-bold text-stone-900 mt-1">
-              Food Distribution & Consumption Trends ({timeRange} Days)
+              {t('charts.title', { days: timeRange })}
             </h3>
             <p className="text-xs text-stone-500">
-              Analyze grain burn rates, verify daily feeding continuity, and detect delivery irregularities or unlogged days.
+              {t('charts.subtitle')}
             </p>
           </div>
 
@@ -322,7 +331,7 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
                     : 'text-stone-500 hover:text-stone-800'
                 }`}
               >
-                7 Days
+                {t('charts.days7')}
               </button>
               <button
                 type="button"
@@ -333,7 +342,7 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
                     : 'text-stone-500 hover:text-stone-800'
                 }`}
               >
-                14 Days
+                {t('charts.days14')}
               </button>
               <button
                 type="button"
@@ -344,7 +353,7 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
                     : 'text-stone-500 hover:text-stone-800'
                 }`}
               >
-                30 Days
+                {t('charts.days30')}
               </button>
             </div>
 
@@ -355,7 +364,7 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
                 onChange={(e) => setSelectedCentreFilter(e.target.value)}
                 className="bg-stone-50 hover:bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs text-stone-700 font-medium focus:border-emerald-600 focus:outline-hidden"
               >
-                <option value="ALL">All Centres ({centres.length})</option>
+                <option value="ALL">{t('charts.allCentres', { count: centres.length })}</option>
                 {centres.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} ({c.code})
@@ -375,7 +384,7 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
                     : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
-                Food (kg)
+                {t('charts.foodKg')}
               </button>
               <button
                 type="button"
@@ -386,7 +395,7 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
                     : 'text-stone-600 hover:text-stone-900'
                 }`}
               >
-                Children Served
+                {t('charts.childrenServed')}
               </button>
             </div>
           </div>
@@ -396,51 +405,51 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
         <div className="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
           <div className="bg-emerald-50/60 p-3 rounded-xl border border-emerald-200">
             <span className="text-[10px] uppercase font-bold text-emerald-800 block">
-              Total Food Distributed
+              {t('charts.totalDistributed')}
             </span>
             <div className="text-xl font-black text-emerald-950 mt-0.5">
-              {totalWindowKg.toLocaleString()}{' '}
-              <span className="text-xs font-semibold text-emerald-800">kg</span>
+              {formatNumber(totalWindowKg)}{' '}
+              <span className="text-xs font-semibold text-emerald-800">{t('stock.units.kg')}</span>
             </div>
             <span className="text-[10px] text-emerald-700 mt-0.5 block">
-              In past {timeRange} days
+              {t('charts.inPastDays', { days: timeRange })}
             </span>
           </div>
 
           <div className="bg-amber-50/60 p-3 rounded-xl border border-amber-200">
             <span className="text-[10px] uppercase font-bold text-amber-800 block">
-              Beneficiaries Served
+              {t('charts.beneficiariesServed')}
             </span>
             <div className="text-xl font-black text-amber-950 mt-0.5">
-              {totalWindowChildren.toLocaleString()}
+              {formatNumber(totalWindowChildren)}
             </div>
             <span className="text-[10px] text-amber-700 mt-0.5 block">
-              Cumulative child-meals
+              {t('charts.cumulativeMeals')}
             </span>
           </div>
 
           <div className="bg-stone-50 p-3 rounded-xl border border-stone-200">
             <span className="text-[10px] uppercase font-bold text-stone-500 block">
-              Daily Average Burn
+              {t('charts.dailyAvgBurn')}
             </span>
             <div className="text-xl font-black text-stone-900 mt-0.5">
-              {averageDailyKg}{' '}
-              <span className="text-xs font-semibold text-stone-600">kg/day</span>
+              {formatNumber(averageDailyKg)}{' '}
+              <span className="text-xs font-semibold text-stone-600">{t('charts.kgPerDay')}</span>
             </div>
             <span className="text-[10px] text-stone-400 mt-0.5 block">
-              Calculated across {timeRange} days
+              {t('charts.calculatedAcross', { days: timeRange })}
             </span>
           </div>
 
           <div className="bg-stone-50 p-3 rounded-xl border border-stone-200">
             <span className="text-[10px] uppercase font-bold text-stone-500 block">
-              Operational Centres
+              {t('charts.operationalCentres')}
             </span>
             <div className="text-xl font-black text-stone-900 mt-0.5">
-              {centres.filter((c) => c.active).length} / {centres.length}
+              {formatNumber(centres.filter((c) => c.active).length)} / {formatNumber(centres.length)}
             </div>
             <span className="text-[10px] text-stone-400 mt-0.5 block">
-              Active network nodes
+              {t('charts.activeNodes')}
             </span>
           </div>
         </div>
@@ -454,27 +463,27 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
               <TrendingUp className="w-4 h-4 text-emerald-700" />
               <span>
                 {chartMetric === 'quantity'
-                  ? `Daily Food Distributed (kg) - Past ${timeRange} Days`
-                  : `Daily Beneficiary Children Served - Past ${timeRange} Days`}
+                  ? t('charts.dailyFoodTitle', { days: timeRange })
+                  : t('charts.dailyChildrenTitle', { days: timeRange })}
               </span>
             </h4>
             <p className="text-xs text-stone-400 mt-0.5">
               {selectedCentreFilter === 'ALL'
-                ? 'Aggregated across all registered Anganwadi centres'
-                : `Showing records for ${
-                    centres.find((c) => c.id === selectedCentreFilter)?.name || 'Selected Centre'
-                  }`}
+                ? t('charts.aggregatedAll')
+                : t('charts.showingFor', {
+                    name: centres.find((c) => c.id === selectedCentreFilter)?.name || ''
+                  })}
             </p>
           </div>
 
           <div className="flex items-center space-x-3 text-xs text-stone-500">
             <span className="flex items-center space-x-1">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-600 inline-block" />
-              <span>Actual Distributed</span>
+              <span>{t('charts.actualDistributed')}</span>
             </span>
             <span className="flex items-center space-x-1">
               <span className="w-2.5 h-0.5 bg-amber-500 inline-block" />
-              <span>Daily Baseline Average</span>
+              <span>{t('charts.dailyBaseline')}</span>
             </span>
           </div>
         </div>
@@ -518,18 +527,18 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
                         </div>
                         <div className="text-[11px] space-y-0.5">
                           <p>
-                            Food Distributed:{' '}
-                            <strong className="text-white">{data.distributedKg} kg</strong>
+                            {t('charts.foodDistributedLabel')}:{' '}
+                            <strong className="text-white">{data.distributedKg} {t('stock.units.kg')}</strong>
                           </p>
                           <p>
-                            Children Fed:{' '}
+                            {t('charts.childrenFedLabel')}:{' '}
                             <strong className="text-white">{data.childrenServed}</strong>
                           </p>
                           <p className="text-stone-400 text-[10px]">
-                            Hot Cooked Meal: {data.hotCookedMealKg} kg • Snacks: {data.snacksKg} kg
+                            {t('charts.hcmShort')}: {data.hotCookedMealKg} {t('stock.units.kg')} • {t('charts.snacksShort')}: {data.snacksKg} {t('stock.units.kg')}
                           </p>
                           <p className="text-stone-400 text-[10px]">
-                            Feeding Sessions: {data.sessionsCount} • Active Centres:{' '}
+                            {t('charts.sessionsShort')}: {data.sessionsCount} • {t('charts.activeCentresShort')}:{' '}
                             {data.activeCentresCount}
                           </p>
                         </div>
@@ -547,7 +556,7 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
                   strokeWidth={2.5}
                   fillOpacity={1}
                   fill="url(#distGradient)"
-                  name="Quantity (kg)"
+                  name={t('charts.distributedKgLegend')}
                 />
               ) : (
                 <Area
@@ -557,7 +566,7 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
                   strokeWidth={2.5}
                   fillOpacity={1}
                   fill="url(#childrenGradient)"
-                  name="Children Fed"
+                  name={t('charts.childrenFedLabel')}
                 />
               )}
             </AreaChart>
@@ -573,14 +582,14 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
             <div>
               <h4 className="font-bold text-stone-900 text-sm flex items-center space-x-1.5">
                 <BarChart3 className="w-4 h-4 text-emerald-700" />
-                <span>Centre-wise Total Distribution vs Stock Reserve (Past {timeRange} Days)</span>
+                <span>{t('charts.centreComparisonTitle', { days: timeRange })}</span>
               </h4>
               <p className="text-xs text-stone-400 mt-0.5">
-                Compare food distribution totals (kg) against current food stock remaining in pantry
+                {t('charts.centreComparisonSubtitle')}
               </p>
             </div>
             <span className="text-[10px] bg-stone-100 text-stone-600 px-2 py-0.5 rounded font-mono">
-              {centreComparisonData.length} Centres
+              {t('charts.centresCount', { count: centreComparisonData.length })}
             </span>
           </div>
 
@@ -614,19 +623,19 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
                             {data.fullName} ({data.code})
                           </div>
                           <p>
-                            Distributed in {timeRange}d:{' '}
-                            <strong className="text-white">{data.distributedKg} kg</strong>
+                            {t('charts.distributedInDays', { days: timeRange })}:{' '}
+                            <strong className="text-white">{data.distributedKg} {t('stock.units.kg')}</strong>
                           </p>
                           <p>
-                            Current Pantry Stock:{' '}
-                            <strong className="text-emerald-300">{data.currentStockKg} kg</strong>
+                            {t('charts.currentPantryStock')}:{' '}
+                            <strong className="text-emerald-300">{data.currentStockKg} {t('stock.units.kg')}</strong>
                           </p>
                           <p>
-                            Children Enrolled:{' '}
+                            {t('charts.childrenEnrolled')}:{' '}
                             <strong className="text-amber-300">{data.sanctionedChildren}</strong>
                           </p>
                           <p className="text-[10px] text-stone-400">
-                            Feeding Sessions: {data.sessionsCount}
+                            {t('charts.feedingSessions')}: {data.sessionsCount}
                           </p>
                         </div>
                       );
@@ -637,13 +646,13 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
                 <Legend wrapperStyle={{ fontSize: 11, paddingTop: 10 }} />
                 <Bar
                   dataKey="distributedKg"
-                  name="Distributed (kg)"
+                  name={t('charts.distributedKgLegend')}
                   fill="#047857"
                   radius={[4, 4, 0, 0]}
                 />
                 <Bar
                   dataKey="currentStockKg"
-                  name="Pantry Balance (kg)"
+                  name={t('charts.pantryBalanceLegend')}
                   fill="#0284c7"
                   radius={[4, 4, 0, 0]}
                 />
@@ -655,9 +664,9 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
         {/* Meal Category Breakdown Pie Chart (1 col) */}
         <div className="bg-white p-5 rounded-xl border border-stone-200 shadow-2xs flex flex-col justify-between">
           <div>
-            <h4 className="font-bold text-stone-900 text-sm">Meal Category Ratio</h4>
+            <h4 className="font-bold text-stone-900 text-sm">{t('charts.mealCategoryRatio')}</h4>
             <p className="text-xs text-stone-400 mt-0.5">
-              Distribution proportion by programme scheme
+              {t('charts.proportionByScheme')}
             </p>
 
             <div className="h-44 w-full mt-2">
@@ -679,7 +688,7 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
                   <Tooltip
                     formatter={(val: unknown) => {
                       const num = Number(val) || 0;
-                      return [`${num} kg`, 'Quantity'];
+                      return [`${num} ${t('stock.units.kg')}`, t('charts.quantityLabel')];
                     }}
                   />
                 </PieChart>
@@ -697,7 +706,7 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
                   />
                   <span className="text-stone-700 truncate">{item.name}</span>
                 </div>
-                <span className="font-bold text-stone-900 ml-2">{item.value} kg</span>
+                <span className="font-bold text-stone-900 ml-2">{item.value} {t('stock.units.kg')}</span>
               </div>
             ))}
           </div>
@@ -710,11 +719,11 @@ export const DistributionTrendsChart: React.FC<DistributionTrendsChartProps> = (
           <div className="flex items-center space-x-2">
             <ShieldAlert className="w-4 h-4 text-emerald-800" />
             <h4 className="font-bold text-stone-900 text-sm">
-              Automated Pattern Recognition & Irregularity Flags
+              {t('charts.patternTitle')}
             </h4>
           </div>
           <span className="text-[10px] text-stone-400 font-mono">
-            {timeRange}-Day Evaluator
+            {t('charts.evaluatorBadge', { days: timeRange })}
           </span>
         </div>
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { AlertCircle, X, ArrowRight } from 'lucide-react';
 
 interface ErrorAlertProps {
@@ -16,6 +17,7 @@ export const ErrorAlert: React.FC<ErrorAlertProps> = ({
   onSwitchToSignIn
 }) => {
   const { authError, clearAuthError } = useAuth();
+  const { t } = useLanguage();
 
   const activeError = localError || authError;
 
@@ -41,7 +43,7 @@ export const ErrorAlert: React.FC<ErrorAlertProps> = ({
           <AlertCircle className="w-4 h-4 text-red-600 mt-0.5 flex-shrink-0" />
           <div className="flex-1 pr-4">
             <span className="font-semibold block text-red-900 mb-0.5">
-              Authentication Notice
+              {t('auth.authNotice')}
             </span>
             <p className="text-red-700 leading-relaxed">{activeError}</p>
           </div>
@@ -52,8 +54,8 @@ export const ErrorAlert: React.FC<ErrorAlertProps> = ({
           type="button"
           onClick={handleDismiss}
           className="text-red-400 hover:text-red-700 p-1 rounded-md hover:bg-red-100/70 transition-colors"
-          title="Dismiss alert"
-          aria-label="Dismiss error message"
+          title={t('common.close')}
+          aria-label={t('common.close')}
         >
           <X className="w-4 h-4" />
         </button>
@@ -63,7 +65,7 @@ export const ErrorAlert: React.FC<ErrorAlertProps> = ({
       {isAlreadyRegistered && mode === 'signup' && onSwitchToSignIn && (
         <div className="pt-2 border-t border-red-200/80 flex items-center justify-between">
           <span className="text-[11px] text-red-600">
-            Account already exists with this email address.
+            {t('auth.alreadyExists')}
           </span>
           <button
             type="button"
@@ -73,7 +75,7 @@ export const ErrorAlert: React.FC<ErrorAlertProps> = ({
             }}
             className="inline-flex items-center space-x-1 font-bold text-emerald-800 hover:text-emerald-950 bg-white hover:bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-300 text-[11px] shadow-2xs transition-colors"
           >
-            <span>Switch to Sign In</span>
+            <span>{t('auth.switchToSignIn')}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

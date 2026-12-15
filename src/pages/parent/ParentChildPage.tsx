@@ -66,10 +66,10 @@ export const ParentChildPage: React.FC = () => {
 
   const zoneLabel =
     zScore <= -3
-      ? 'SAM (< -3 SD)'
+      ? t('nutrition.samZone')
       : zScore <= -2
-      ? 'MAM (< -2 SD)'
-      : 'Normal (WHO Green Zone)';
+      ? t('nutrition.mamZone')
+      : t('nutrition.normalGreenZone');
 
   return (
     <div className="space-y-6">
@@ -116,9 +116,9 @@ export const ParentChildPage: React.FC = () => {
             <Scale className="w-4 h-4 text-emerald-700" />
           </div>
           <div className="mt-2 text-2xl font-bold text-stone-900">
-            {selectedStudent.weightKg} kg
+            {selectedStudent.weightKg} {t('stock.units.kg')}
           </div>
-          <div className="text-[11px] text-stone-500 mt-1">WHO Median: {medianW} kg</div>
+          <div className="text-[11px] text-stone-500 mt-1">{t('nutrition.whoMedian')}: {medianW} {t('stock.units.kg')}</div>
         </div>
 
         <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs">
@@ -130,13 +130,13 @@ export const ParentChildPage: React.FC = () => {
             {selectedStudent.heightCm} cm
           </div>
           <div className="text-[11px] text-stone-500 mt-1">
-            WHO Median: {selectedStudent.whoMedianHeightCm} cm
+            {t('nutrition.whoMedian')}: {selectedStudent.whoMedianHeightCm} cm
           </div>
         </div>
 
         <div className="bg-white p-4 rounded-xl border border-stone-200 shadow-2xs">
           <div className="flex items-center justify-between">
-            <span className="text-xs text-stone-500">WHO Z-Score</span>
+            <span className="text-xs text-stone-500">{t('nutrition.whoZScore')}</span>
             <Activity className="w-4 h-4 text-amber-700" />
           </div>
           <div className="mt-2 text-2xl font-bold text-stone-900">{zScore} SD</div>
@@ -159,14 +159,14 @@ export const ParentChildPage: React.FC = () => {
       {/* Real-Data WHO Growth Trajectory Chart */}
       <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-2xs">
         <h3 className="text-sm font-bold text-stone-900 mb-4">
-          {t('nav.parent.child')} — WHO Growth Reference
+          {t('nav.parent.child')} — {t('nutrition.whoGrowthRef')}
         </h3>
         <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={growthPoints}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
               <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-              <YAxis tick={{ fontSize: 11 }} unit=" kg" />
+              <YAxis tick={{ fontSize: 11 }} unit={` ${t('stock.units.kg')}`} />
               <Tooltip />
               <Line
                 type="monotone"
@@ -179,21 +179,21 @@ export const ParentChildPage: React.FC = () => {
               <Line
                 type="monotone"
                 dataKey="whoMedianWeight"
-                name="WHO Median (kg)"
+                name={t('nutrition.whoMedianWeightLegend')}
                 stroke="#2563eb"
                 strokeDasharray="4 4"
               />
               <Line
                 type="monotone"
                 dataKey="whoMamCutoff"
-                name="-2 SD (MAM)"
+                name={t('nutrition.mamCutoffLegend')}
                 stroke="#d97706"
                 strokeDasharray="3 3"
               />
               <Line
                 type="monotone"
                 dataKey="whoSamCutoff"
-                name="-3 SD (SAM)"
+                name={t('nutrition.samCutoffLegend')}
                 stroke="#dc2626"
                 strokeDasharray="2 2"
               />

@@ -5,16 +5,19 @@ import {
   CalendarCheck,
   Utensils,
   HeartPulse,
+  MessageSquareWarning,
   Bell,
   HelpCircle
 } from 'lucide-react';
 import { RoleShell, RoleNavItem } from '../../components/shared/RoleShell';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useNotifications } from '../../context/NotificationContext';
 
 export const ParentLayout: React.FC = () => {
   const { userProfile } = useAuth();
   const { t } = useLanguage();
+  const { unreadCount } = useNotifications();
 
   const navItems: RoleNavItem[] = [
     { to: '/parent/dashboard', label: t('nav.parent.overview'), icon: Home },
@@ -22,7 +25,8 @@ export const ParentLayout: React.FC = () => {
     { to: '/parent/attendance', label: t('nav.parent.attendance'), icon: CalendarCheck },
     { to: '/parent/distributions', label: t('nav.parent.distributions'), icon: Utensils },
     { to: '/parent/nutrition', label: t('nav.parent.nutrition'), icon: HeartPulse },
-    { to: '/parent/notifications', label: t('nav.parent.notifications'), icon: Bell },
+    { to: '/parent/complaints', label: t('nav.parent.complaints'), icon: MessageSquareWarning },
+    { to: '/parent/notifications', label: t('nav.parent.notifications'), icon: Bell, badge: unreadCount },
     { to: '/parent/help', label: t('nav.parent.help'), icon: HelpCircle }
   ];
 

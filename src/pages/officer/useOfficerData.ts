@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { getReadableFirestoreError } from '../../firebase';
 import {
   subscribeToCentres,
   subscribeToDistrictTelemetry,
@@ -9,7 +10,9 @@ import {
   AnganwadiCentre,
   InventoryItem,
   StockEntry,
-  DistributionRecord
+  DistributionRecord,
+  Student,
+  AttendanceRecord
 } from '../../types';
 
 export function useOfficerData() {
@@ -20,6 +23,8 @@ export function useOfficerData() {
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [stockEntries, setStockEntries] = useState<StockEntry[]>([]);
   const [distributions, setDistributions] = useState<DistributionRecord[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,7 +36,7 @@ export function useOfficerData() {
         setLoading(false);
       },
       (err) => {
-        setError(err.message);
+        setError(getReadableFirestoreError(err));
         setLoading(false);
       },
       officerDistrict
@@ -47,6 +52,8 @@ export function useOfficerData() {
       setInventory([]);
       setStockEntries([]);
       setDistributions([]);
+      setStudents([]);
+      setAttendance([]);
       return;
     }
 
@@ -56,8 +63,10 @@ export function useOfficerData() {
         setInventory(telemetry.inventory);
         setStockEntries(telemetry.stockEntries);
         setDistributions(telemetry.distributions);
+        setStudents(telemetry.students);
+        setAttendance(telemetry.attendance);
       },
-      (err) => setError(err.message)
+      (err) => setError(getReadableFirestoreError(err))
     );
 
     return () => unsub();
@@ -74,6 +83,8 @@ export function useOfficerData() {
     inventory,
     stockEntries,
     distributions,
+    students,
+    attendance,
     anomalies,
     loading,
     error

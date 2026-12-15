@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { getCentres, getInventory, getAuditLogs } from '../services/dataService';
 import { AnganwadiCentre, InventoryItem, AuditLog } from '../types';
 import { CentreDetailModal } from './CentreDetailModal';
+import { useLanguage } from '../context/LanguageContext';
 import {
   Building2,
   MapPin,
@@ -45,6 +46,7 @@ export const CentresList: React.FC<CentresListProps> = ({
   inventory = [],
   centresProp
 }) => {
+  const { t, formatDate, formatNumber } = useLanguage();
   const [centres, setCentres] = useState<AnganwadiCentre[]>(centresProp || []);
   const [loading, setLoading] = useState(!centresProp);
   const [refreshing, setRefreshing] = useState(false);
@@ -99,7 +101,7 @@ export const CentresList: React.FC<CentresListProps> = ({
       setCentres(data);
     } catch (err) {
       console.error('Failed to fetch Anganwadi centres from Firestore:', err);
-      setError('Unable to load centres from Firestore database. Please check your connection.');
+      setError(t('centresList.connectionError'));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -197,14 +199,17 @@ export const CentresList: React.FC<CentresListProps> = ({
           <div>
             <div className="flex items-center space-x-2">
               <h3 className="text-base font-bold text-stone-900">
-                Registered Anganwadi Centres
+                {t('centresList.title')}
               </h3>
               <span className="text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded">
-                Cloud Firestore Sync
+                {t('centresList.syncBadge')}
               </span>
             </div>
             <p className="text-xs text-stone-500 mt-0.5">
-              Network registry of {centres.length} institutional nutrition centres across {districts.length} district(s)
+              {t('centresList.registrySubtitle', {
+                centres: formatNumber(centres.length),
+                districts: formatNumber(districts.length)
+              })}
             </p>
           </div>
 
@@ -215,10 +220,10 @@ export const CentresList: React.FC<CentresListProps> = ({
               onClick={() => fetchCentres(true)}
               disabled={loading || refreshing}
               className="inline-flex items-center space-x-1.5 text-xs font-medium text-stone-700 bg-stone-50 hover:bg-stone-100 border border-stone-300 rounded-lg px-3 py-2 transition-colors disabled:opacity-50"
-              title="Refresh centres list from Firestore"
+              title={t('centresList.syncData')}
             >
               <RefreshCw className={`w-3.5 h-3.5 text-stone-600 ${refreshing ? 'animate-spin text-emerald-700' : ''}`} />
-              <span>{refreshing ? 'Syncing...' : 'Sync Data'}</span>
+              <span>{refreshing ? t('centresList.syncing') : t('centresList.syncData')}</span>
             </button>
 
             {/* View Mode Toggle */}
@@ -231,8 +236,8 @@ export const CentresList: React.FC<CentresListProps> = ({
                     ? 'bg-white shadow-2xs text-emerald-800 font-bold'
                     : 'text-stone-500 hover:text-stone-800'
                 }`}
-                title="Expandable Table View"
-                aria-label="Table View"
+                title={t('centresList.tableView')}
+                aria-label={t('centresList.tableView')}
               >
                 <List className="w-4 h-4" />
               </button>
@@ -244,8 +249,8 @@ export const CentresList: React.FC<CentresListProps> = ({
                     ? 'bg-white shadow-2xs text-emerald-800 font-bold'
                     : 'text-stone-500 hover:text-stone-800'
                 }`}
-                title="Card Grid View"
-                aria-label="Card Grid View"
+                title={t('centresList.cardView')}
+                aria-label={t('centresList.cardView')}
               >
                 <LayoutGrid className="w-4 h-4" />
               </button>
@@ -259,7 +264,7 @@ export const CentresList: React.FC<CentresListProps> = ({
                 className="inline-flex items-center space-x-1.5 bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow-xs transition-colors"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add Centre</span>
+                <span>{t('centresList.addCentre')}</span>
               </button>
             )}
           </div>
@@ -272,7 +277,7 @@ export const CentresList: React.FC<CentresListProps> = ({
             <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-stone-400" />
             <input
               type="text"
-              placeholder="Search by name, code, taluka, village, supervisor..."
+              placeholder={t('centresList.searchPlaceholder')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-8 pr-3 py-1.5 bg-stone-50 hover:bg-white border border-stone-300 rounded-lg focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 focus:outline-hidden transition-colors"
@@ -282,30 +287,30 @@ export const CentresList: React.FC<CentresListProps> = ({
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
             {/* Status Filter */}
             <div className="flex items-center space-x-1.5">
-              <span className="text-stone-500 font-medium">Status:</span>
+              <span className="text-stone-500 font-medium">{t('centresList.statusLabel')}</span>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as 'ALL' | 'ACTIVE' | 'INACTIVE' | 'LOW_STOCK')}
                 className="bg-stone-50 hover:bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs text-stone-700 focus:border-emerald-600 focus:outline-hidden"
               >
-                <option value="ALL">All Statuses ({centres.length})</option>
-                <option value="ACTIVE">Active Only ({activeCount})</option>
-                <option value="INACTIVE">Inactive ({centres.length - activeCount})</option>
+                <option value="ALL">{t('centresList.allStatuses', { count: formatNumber(centres.length) })}</option>
+                <option value="ACTIVE">{t('centresList.activeOnly', { count: formatNumber(activeCount) })}</option>
+                <option value="INACTIVE">{t('centresList.inactiveOnly', { count: formatNumber(centres.length - activeCount) })}</option>
                 {lowStockCentreIds.size > 0 && (
-                  <option value="LOW_STOCK">⚠️ Low Stock Alert ({lowStockCentreIds.size})</option>
+                  <option value="LOW_STOCK">{t('centresList.lowStockAlert', { count: formatNumber(lowStockCentreIds.size) })}</option>
                 )}
               </select>
             </div>
 
             {/* District Filter */}
             <div className="flex items-center space-x-1.5">
-              <span className="text-stone-500 font-medium">District:</span>
+              <span className="text-stone-500 font-medium">{t('centresList.districtLabel')}</span>
               <select
                 value={districtFilter}
                 onChange={(e) => setDistrictFilter(e.target.value)}
                 className="bg-stone-50 hover:bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs text-stone-700 focus:border-emerald-600 focus:outline-hidden"
               >
-                <option value="ALL">All Districts ({districts.length})</option>
+                <option value="ALL">{t('centresList.allDistricts', { count: formatNumber(districts.length) })}</option>
                 {districts.map((d) => (
                   <option key={d} value={d}>
                     {d}
@@ -319,17 +324,19 @@ export const CentresList: React.FC<CentresListProps> = ({
         {/* Quick Result Counter */}
         <div className="mt-2.5 pt-2 border-t border-stone-100 flex items-center justify-between text-[11px] text-stone-500">
           <span>
-            Showing <strong className="text-stone-800">{filteredCentres.length}</strong> of{' '}
-            <strong className="text-stone-800">{centres.length}</strong> registered centres
+            {t('centresList.showingCount', {
+              shown: formatNumber(filteredCentres.length),
+              total: formatNumber(centres.length)
+            })}
           </span>
           <div className="flex items-center space-x-3">
             <span className="flex items-center space-x-1">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
-              <span>{activeCount} Operational</span>
+              <span>{t('centresList.operationalCount', { count: formatNumber(activeCount) })}</span>
             </span>
             <span className="flex items-center space-x-1">
               <Users className="w-3 h-3 text-amber-600" />
-              <span>{totalBeneficiaries.toLocaleString()} Sanctioned Children</span>
+              <span>{t('centresList.sanctionedChildrenCount', { count: formatNumber(totalBeneficiaries) })}</span>
             </span>
           </div>
         </div>
@@ -340,7 +347,7 @@ export const CentresList: React.FC<CentresListProps> = ({
         <div className="p-4 bg-red-50 border border-red-200 rounded-xl flex items-start space-x-3 text-xs text-red-700">
           <AlertCircle className="w-4 h-4 text-red-600 mt-0.5 flex-shrink-0" />
           <div className="flex-1">
-            <span className="font-semibold block text-red-900">Firestore Connection Notice</span>
+            <span className="font-semibold block text-red-900">{t('centresList.connectionNotice')}</span>
             <p className="mt-0.5">{error}</p>
           </div>
           <button
@@ -348,7 +355,7 @@ export const CentresList: React.FC<CentresListProps> = ({
             onClick={() => fetchCentres(true)}
             className="px-2.5 py-1 bg-white border border-red-300 text-red-800 hover:bg-red-100 rounded-md font-medium text-[11px] shadow-2xs"
           >
-            Retry Sync
+            {t('centresList.retrySync')}
           </button>
         </div>
       )}
@@ -357,8 +364,8 @@ export const CentresList: React.FC<CentresListProps> = ({
       {loading && (
         <div className="bg-white rounded-xl border border-stone-200 p-12 text-center shadow-2xs">
           <div className="w-8 h-8 border-3 border-emerald-700 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <p className="text-xs font-semibold text-stone-700">Fetching Anganwadi centres from Firestore...</p>
-          <p className="text-[11px] text-stone-400 mt-0.5">Reading institutional records</p>
+          <p className="text-xs font-semibold text-stone-700">{t('centresList.fetchingCentres')}</p>
+          <p className="text-[11px] text-stone-400 mt-0.5">{t('centresList.readingRecords')}</p>
         </div>
       )}
 
@@ -368,11 +375,11 @@ export const CentresList: React.FC<CentresListProps> = ({
           <div className="w-12 h-12 rounded-full bg-stone-100 text-stone-400 flex items-center justify-center mx-auto mb-3">
             <Building2 className="w-6 h-6" />
           </div>
-          <h4 className="text-sm font-bold text-stone-800">No Anganwadi Centres Match Filters</h4>
+          <h4 className="text-sm font-bold text-stone-800">{t('centresList.noMatchTitle')}</h4>
           <p className="text-xs text-stone-500 mt-1 max-w-sm mx-auto">
             {searchQuery || districtFilter !== 'ALL' || statusFilter !== 'ALL'
-              ? 'Try resetting your search query or district filters to view all registered centres.'
-              : 'No Anganwadi centres currently exist in the database. You can register your first centre above.'}
+              ? t('centresList.noMatchFilterDesc')
+              : t('centresList.noMatchEmptyDesc')}
           </p>
           {(searchQuery || districtFilter !== 'ALL' || statusFilter !== 'ALL') && (
             <button
@@ -384,7 +391,7 @@ export const CentresList: React.FC<CentresListProps> = ({
               }}
               className="mt-3 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg border border-emerald-200 transition-colors"
             >
-              Reset All Filters
+              {t('centresList.resetFilters')}
             </button>
           )}
         </div>
@@ -397,16 +404,16 @@ export const CentresList: React.FC<CentresListProps> = ({
             <table className="w-full text-left text-xs text-stone-600">
               <thead className="bg-stone-100 text-stone-700 font-semibold border-b border-stone-200">
                 <tr>
-                  <th className="w-10 px-3 py-3 text-center" title="Click to expand row for contacts and audit logs">
-                    <span className="sr-only">Expand</span>
+                  <th className="w-10 px-3 py-3 text-center">
+                    <span className="sr-only">{t('auditToast.expand')}</span>
                   </th>
-                  <th className="px-4 py-3">Centre Code</th>
-                  <th className="px-4 py-3">Centre Name & Physical Location</th>
-                  <th className="px-4 py-3">Taluka / District</th>
-                  <th className="px-4 py-3 text-center">Sanctioned Children</th>
-                  <th className="px-4 py-3">Supervisor & Contact</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-4 py-3">{t('centresList.colCode')}</th>
+                  <th className="px-4 py-3">{t('centresList.colNameLocation')}</th>
+                  <th className="px-4 py-3">{t('centresList.colTalukaDistrict')}</th>
+                  <th className="px-4 py-3 text-center">{t('centresList.colChildren')}</th>
+                  <th className="px-4 py-3">{t('centresList.colSupervisorContact')}</th>
+                  <th className="px-4 py-3">{t('centresList.colStatus')}</th>
+                  <th className="px-4 py-3 text-right">{t('centresList.colActions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-200">
@@ -437,7 +444,6 @@ export const CentresList: React.FC<CentresListProps> = ({
                             className={`p-1 rounded-md transition-transform ${
                               isExpanded ? 'text-emerald-800 bg-emerald-100' : 'text-stone-400 hover:text-stone-700'
                             }`}
-                            title={isExpanded ? 'Collapse row' : 'Expand for contact details and recent audit logs'}
                             aria-expanded={isExpanded}
                           >
                             {isExpanded ? (
@@ -457,7 +463,9 @@ export const CentresList: React.FC<CentresListProps> = ({
                             {centre.address}
                           </div>
                           {centre.village && (
-                            <span className="text-[10px] text-stone-400">Village: {centre.village}</span>
+                            <span className="text-[10px] text-stone-400">
+                              {t('centresList.villagePrefix')}: {centre.village}
+                            </span>
                           )}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
@@ -466,12 +474,12 @@ export const CentresList: React.FC<CentresListProps> = ({
                         </td>
                         <td className="px-4 py-3 text-center whitespace-nowrap">
                           <span className="font-bold text-stone-900 bg-amber-50 text-amber-900 border border-amber-200 px-2 py-0.5 rounded">
-                            {centre.childrenCount}
+                            {formatNumber(centre.childrenCount)}
                           </span>
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <div className="font-medium text-stone-800">
-                            {centre.supervisorName || 'Unassigned'}
+                            {centre.supervisorName || t('centresList.unassigned')}
                           </div>
                           <div className="text-[11px] text-stone-400 font-mono">
                             {centre.contactPhone || '—'}
@@ -482,18 +490,18 @@ export const CentresList: React.FC<CentresListProps> = ({
                             {centre.active ? (
                               <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
                                 <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                                <span>Active</span>
+                                <span>{t('common.active')}</span>
                               </span>
                             ) : (
                               <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-stone-100 text-stone-600 border border-stone-200">
                                 <XCircle className="w-3 h-3 text-stone-400" />
-                                <span>Inactive</span>
+                                <span>{t('common.inactive')}</span>
                               </span>
                             )}
                             {lowStockCentreIds.has(centre.id) && (
                               <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
                                 <AlertTriangle className="w-2.5 h-2.5 text-amber-700" />
-                                <span>Low Stock</span>
+                                <span>{t('centresList.lowStockBadge')}</span>
                               </span>
                             )}
                           </div>
@@ -503,19 +511,17 @@ export const CentresList: React.FC<CentresListProps> = ({
                             type="button"
                             onClick={() => setSelectedDetailCentre(centre)}
                             className="inline-flex items-center space-x-1 text-stone-600 hover:text-emerald-800 hover:bg-emerald-50 font-semibold px-2 py-1 rounded transition-colors"
-                            title="View Full Centre Details Modal"
                           >
                             <Eye className="w-3.5 h-3.5" />
-                            <span>Details</span>
+                            <span>{t('centresList.details')}</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => onEditCentre(centre)}
                             className="inline-flex items-center space-x-1 text-emerald-800 hover:text-emerald-950 hover:bg-emerald-100 bg-emerald-50 font-semibold px-2.5 py-1 rounded border border-emerald-300 transition-colors shadow-2xs"
-                            title="Edit Centre Details"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
-                            <span>Edit</span>
+                            <span>{t('centresList.edit')}</span>
                           </button>
                         </td>
                       </tr>
@@ -530,37 +536,37 @@ export const CentresList: React.FC<CentresListProps> = ({
                                 <div className="flex items-center justify-between border-b border-stone-100 pb-2">
                                   <div className="flex items-center space-x-1.5 font-bold text-stone-900">
                                     <Phone className="w-4 h-4 text-emerald-700" />
-                                    <span>Contact & Field Personnel</span>
+                                    <span>{t('centresList.contactPersonnel')}</span>
                                   </div>
                                   <span className="text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.5 rounded font-medium">
-                                    Sector Node
+                                    {t('centresList.sectorNode')}
                                   </span>
                                 </div>
 
                                 <div className="space-y-2">
                                   <div>
                                     <span className="text-[10px] uppercase font-bold text-stone-400 block">
-                                      Supervisor (In-Charge)
+                                      {t('centresList.supervisorInCharge')}
                                     </span>
                                     <span className="font-semibold text-stone-900">
-                                      {centre.supervisorName || 'Unassigned'}
+                                      {centre.supervisorName || t('centresList.unassigned')}
                                     </span>
                                   </div>
 
                                   <div>
                                     <span className="text-[10px] uppercase font-bold text-stone-400 block">
-                                      Direct Hotline Phone
+                                      {t('centresList.hotlinePhone')}
                                     </span>
                                     <div className="flex items-center space-x-2 mt-0.5">
                                       <span className="font-mono font-bold text-emerald-900">
-                                        {centre.contactPhone || 'No telephone registered'}
+                                        {centre.contactPhone || t('centresList.noPhone')}
                                       </span>
                                       {centre.contactPhone && (
                                         <button
                                           type="button"
                                           onClick={(e) => handleCopyPhone(centre.id, centre.contactPhone, e)}
                                           className="text-stone-400 hover:text-emerald-700 p-1 rounded hover:bg-stone-100 transition-colors"
-                                          title="Copy telephone number"
+                                          title={t('centresList.copyPhone')}
                                         >
                                           {copiedPhoneId === centre.id ? (
                                             <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -574,13 +580,13 @@ export const CentresList: React.FC<CentresListProps> = ({
 
                                   <div className="pt-2 border-t border-stone-100">
                                     <span className="text-[10px] uppercase font-bold text-stone-400 block">
-                                      Delivery Address
+                                      {t('centresList.deliveryAddress')}
                                     </span>
                                     <p className="text-stone-700 mt-0.5 text-[11px]">
                                       {centre.address}
                                     </p>
                                     <span className="text-[10px] text-stone-400 mt-0.5 block">
-                                      Taluka: {centre.taluka} • District: {centre.district}
+                                      {t('common.taluka')}: {centre.taluka} • {t('common.district')}: {centre.district}
                                     </span>
                                   </div>
                                 </div>
@@ -592,21 +598,23 @@ export const CentresList: React.FC<CentresListProps> = ({
                                   <div className="flex items-center justify-between border-b border-stone-100 pb-2 mb-2">
                                     <div className="flex items-center space-x-1.5 font-bold text-stone-900">
                                       <ShieldAlert className="w-4 h-4 text-emerald-700" />
-                                      <span>Recent Audit Logs</span>
+                                      <span>{t('centresList.recentAuditLogs')}</span>
                                     </div>
                                     <span className="text-[10px] text-stone-400">
-                                      {isRowLoading ? 'Syncing...' : `${auditList.length} events`}
+                                      {isRowLoading
+                                        ? t('centresList.syncing')
+                                        : t('centresList.eventsCount', { count: formatNumber(auditList.length) })}
                                     </span>
                                   </div>
 
                                   {isRowLoading ? (
                                     <div className="py-6 text-center text-stone-400">
                                       <div className="w-4 h-4 border-2 border-emerald-700 border-t-transparent rounded-full animate-spin mx-auto mb-1.5" />
-                                      <span className="text-[11px]">Fetching audit records...</span>
+                                      <span className="text-[11px]">{t('centresList.fetchingAudit')}</span>
                                     </div>
                                   ) : auditList.length === 0 ? (
                                     <div className="py-4 text-center text-stone-400 text-[11px]">
-                                      No recent audit events logged.
+                                      {t('centresList.noAuditEvents')}
                                     </div>
                                   ) : (
                                     <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
@@ -620,7 +628,7 @@ export const CentresList: React.FC<CentresListProps> = ({
                                               {log.action}
                                             </span>
                                             <span className="text-stone-400 text-[10px]">
-                                              {new Date(log.timestamp).toLocaleDateString()}
+                                              {formatDate(log.timestamp)}
                                             </span>
                                           </div>
                                           <p className="text-stone-700 truncate">{log.details}</p>
@@ -635,7 +643,7 @@ export const CentresList: React.FC<CentresListProps> = ({
                                   onClick={() => setSelectedDetailCentre(centre)}
                                   className="w-full text-center text-[11px] font-bold text-emerald-800 hover:text-emerald-950 py-1 bg-emerald-50 hover:bg-emerald-100/70 rounded-lg border border-emerald-200 transition-colors"
                                 >
-                                  View Full Audit Trail & Details →
+                                  {t('centresList.viewFullAudit')}
                                 </button>
                               </div>
 
@@ -645,21 +653,21 @@ export const CentresList: React.FC<CentresListProps> = ({
                                   <div className="flex items-center justify-between border-b border-stone-100 pb-2">
                                     <div className="flex items-center space-x-1.5 font-bold text-stone-900">
                                       <Package className="w-4 h-4 text-emerald-700" />
-                                      <span>Current Pantry Stock</span>
+                                      <span>{t('centresList.currentPantryStock')}</span>
                                     </div>
                                     <span className="text-[10px] text-stone-500 font-semibold">
-                                      {invList.length} items
+                                      {t('centresList.itemsCount', { count: formatNumber(invList.length) })}
                                     </span>
                                   </div>
 
                                   <div className="mt-2">
                                     {isRowLoading ? (
                                       <span className="text-stone-400 text-[11px] block text-center py-4">
-                                        Loading balances...
+                                        {t('centresList.loadingBalances')}
                                       </span>
                                     ) : invList.length === 0 ? (
                                       <p className="text-stone-400 text-[11px] py-4 text-center italic">
-                                        No food inventory logged yet.
+                                        {t('centresList.noInventory')}
                                       </p>
                                     ) : (
                                       <div className="grid grid-cols-2 gap-1.5">
@@ -672,7 +680,7 @@ export const CentresList: React.FC<CentresListProps> = ({
                                               {item.foodItem}
                                             </span>
                                             <span className="text-xs font-bold text-emerald-800 block">
-                                              {item.currentStock} {item.unit}
+                                              {formatNumber(item.currentStock)} {t(`stock.units.${item.unit}`, item.unit)}
                                             </span>
                                           </div>
                                         ))}
@@ -688,7 +696,7 @@ export const CentresList: React.FC<CentresListProps> = ({
                                     className="flex-1 inline-flex items-center justify-center space-x-1 text-[11px] font-semibold text-stone-700 hover:text-emerald-800 bg-stone-50 hover:bg-stone-100 border border-stone-200 py-1.5 rounded-lg transition-colors"
                                   >
                                     <Eye className="w-3.5 h-3.5 text-stone-500" />
-                                    <span>Detailed Modal</span>
+                                    <span>{t('centresList.detailedModal')}</span>
                                   </button>
                                   <button
                                     type="button"
@@ -696,7 +704,7 @@ export const CentresList: React.FC<CentresListProps> = ({
                                     className="flex-1 inline-flex items-center justify-center space-x-1 text-[11px] font-semibold text-emerald-800 hover:text-emerald-950 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 py-1.5 rounded-lg transition-colors"
                                   >
                                     <Edit3 className="w-3.5 h-3.5" />
-                                    <span>Edit Centre</span>
+                                    <span>{t('centresList.editCentre')}</span>
                                   </button>
                                 </div>
                               </div>
@@ -737,18 +745,18 @@ export const CentresList: React.FC<CentresListProps> = ({
                       {centre.active ? (
                         <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
                           <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                          <span>Active</span>
+                          <span>{t('common.active')}</span>
                         </span>
                       ) : (
                         <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-stone-100 text-stone-600 border border-stone-200">
                           <XCircle className="w-3 h-3 text-stone-400" />
-                          <span>Inactive</span>
+                          <span>{t('common.inactive')}</span>
                         </span>
                       )}
                       {lowStockCentreIds.has(centre.id) && (
                         <span className="inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
                           <AlertTriangle className="w-2.5 h-2.5 text-amber-700" />
-                          <span>Low Stock</span>
+                          <span>{t('centresList.lowStockBadge')}</span>
                         </span>
                       )}
                     </div>
@@ -769,7 +777,7 @@ export const CentresList: React.FC<CentresListProps> = ({
                         </span>
                         {centre.village && (
                           <span className="text-stone-500 block text-[11px]">
-                            Village: {centre.village}
+                            {t('centresList.villagePrefix')}: {centre.village}
                           </span>
                         )}
                         <p className="text-[11px] text-stone-400 line-clamp-2 mt-0.5">
@@ -783,20 +791,20 @@ export const CentresList: React.FC<CentresListProps> = ({
                   <div className="mt-3 pt-2.5 border-t border-stone-100 grid grid-cols-2 gap-2 text-xs">
                     <div className="bg-stone-50 p-2 rounded-lg">
                       <span className="text-[10px] text-stone-400 block font-medium uppercase tracking-wider">
-                        Children (0-6y)
+                        {t('centresList.childrenAgeLabel')}
                       </span>
                       <div className="flex items-center space-x-1 font-bold text-stone-900 mt-0.5">
                         <Users className="w-3.5 h-3.5 text-amber-600" />
-                        <span>{centre.childrenCount} Enrolled</span>
+                        <span>{t('centresList.enrolledSuffix', { count: formatNumber(centre.childrenCount) })}</span>
                       </div>
                     </div>
 
                     <div className="bg-stone-50 p-2 rounded-lg">
                       <span className="text-[10px] text-stone-400 block font-medium uppercase tracking-wider">
-                        Supervisor
+                        {t('centresList.supervisorLabel')}
                       </span>
-                      <div className="truncate font-semibold text-stone-800 text-[11px] mt-0.5" title={centre.supervisorName || 'Unassigned'}>
-                        {centre.supervisorName || 'Unassigned'}
+                      <div className="truncate font-semibold text-stone-800 text-[11px] mt-0.5" title={centre.supervisorName || t('centresList.unassigned')}>
+                        {centre.supervisorName || t('centresList.unassigned')}
                       </div>
                     </div>
                   </div>
@@ -810,7 +818,7 @@ export const CentresList: React.FC<CentresListProps> = ({
                     className="inline-flex items-center space-x-1 text-xs font-semibold text-stone-700 hover:text-emerald-800 bg-stone-50 hover:bg-emerald-50 px-3 py-1.5 rounded-lg border border-stone-200 hover:border-emerald-300 transition-colors"
                   >
                     <Eye className="w-3.5 h-3.5 text-stone-500" />
-                    <span>View Details</span>
+                    <span>{t('centresList.details')}</span>
                   </button>
 
                   <button
@@ -819,7 +827,7 @@ export const CentresList: React.FC<CentresListProps> = ({
                     className="inline-flex items-center space-x-1 text-xs font-semibold text-emerald-800 hover:text-emerald-950 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-lg border border-emerald-300 transition-colors shadow-2xs"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
-                    <span>Edit Details</span>
+                    <span>{t('centresList.editCentre')}</span>
                   </button>
                 </div>
               </div>

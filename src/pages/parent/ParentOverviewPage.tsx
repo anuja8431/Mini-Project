@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Baby,
@@ -8,11 +8,16 @@ import {
   Utensils,
   Bell,
   Info,
-  Clock
+  Clock,
+  MessageSquareWarning,
+  UserCheck
 } from 'lucide-react';
 import { useParentData } from './useParentData';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useNotifications } from '../../context/NotificationContext';
+import { updateOwnUserProfile } from '../../services/dataService';
+import { getReadableFirestoreError } from '../../firebase';
 import { ToastBanner } from '../../components/shared/ToastBanner';
 
 export const ParentOverviewPage: React.FC = () => {
@@ -24,13 +29,41 @@ export const ParentOverviewPage: React.FC = () => {
     centre,
     attendance,
     distributions,
-    notifications,
     loading,
     error
   } = useParentData();
+  const { notifications, unreadCount, resolveNotificationText } = useNotifications();
   const { userProfile } = useAuth();
-  const { t, language, formatDate, formatNumber } = useLanguage();
+  const { t, formatDate, formatNumber } = useLanguage();
   const navigate = useNavigate();
+
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileName, setProfileName] = useState(userProfile?.displayName || '');
+  const [profilePhone, setProfilePhone] = useState(userProfile?.phone || '');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileFeedback, setProfileFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userProfile?.uid || !profileName.trim()) {
+      setProfileFeedback({ type: 'error', message: t('validation.requiredField') });
+      return;
+    }
+    setSavingProfile(true);
+    setProfileFeedback(null);
+    try {
+      await updateOwnUserProfile(userProfile.uid, {
+        displayName: profileName.trim(),
+        phone: profilePhone.trim()
+      });
+      setEditingProfile(false);
+      setProfileFeedback({ type: 'success', message: t('dashboard.parent.profileSaved') });
+    } catch (err) {
+      setProfileFeedback({ type: 'error', message: getReadableFirestoreError(err) });
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -57,9 +90,6 @@ export const ParentOverviewPage: React.FC = () => {
   const todayStr = new Date().toISOString().slice(0, 10);
   const todaysMeals = distributions.filter((d) => d.distributionDate === todayStr);
   const presentDays = attendance.filter((a) => a.status === 'present').length;
-  const unreadCount = notifications.filter(
-    (n) => !n.read && !(n.readBy && userProfile?.uid && n.readBy.includes(userProfile.uid))
-  ).length;
 
   return (
     <div className="space-y-6">
@@ -101,9 +131,19 @@ export const ParentOverviewPage: React.FC = () => {
             <span className="text-stone-500">{centre.address}</span>
           </div>
           {centre.contactPhone && (
-            <div className="flex items-center space-x-1.5 text-stone-700 font-medium">
-              <Phone className="w-3.5 h-3.5 text-stone-400" />
-              <span>{centre.contactPhone}</span>
+            <div className="flex items-center space-x-3">
+              <div className="flex items-center space-x-1.5 text-stone-700 font-medium">
+                <Phone className="w-3.5 h-3.5 text-stone-400" />
+                <span>{centre.contactPhone}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/parent/complaints')}
+                className="inline-flex items-center space-x-1.5 bg-orange-700 hover:bg-orange-800 text-white px-3 py-1.5 rounded-lg font-semibold"
+              >
+                <MessageSquareWarning className="w-3.5 h-3.5" />
+                <span>{t('complaints.actions.raisePrivateGrievance')}</span>
+              </button>
             </div>
           )}
         </div>
@@ -193,7 +233,7 @@ export const ParentOverviewPage: React.FC = () => {
                   className="bg-amber-50/60 border border-amber-200 rounded-xl p-4 text-xs"
                 >
                   <div className="flex items-center justify-between font-bold text-amber-900">
-                    <span>{meal.mealType}</span>
+                    <span>{t(`stock.mealTypes.${meal.mealType}`, meal.mealType)}</span>
                     <span>
                       {meal.childrenServed} {t('stock.childrenServed')}
                     </span>
@@ -226,22 +266,11 @@ export const ParentOverviewPage: React.FC = () => {
           </div>
           <div className="space-y-2">
             {notifications.slice(0, 3).map((n) => {
-              const title =
-                language === 'kn' && n.titleKn
-                  ? n.titleKn
-                  : language === 'hi' && n.titleHi
-                  ? n.titleHi
-                  : n.title;
-              const msg =
-                language === 'kn' && n.messageKn
-                  ? n.messageKn
-                  : language === 'hi' && n.messageHi
-                  ? n.messageHi
-                  : n.message;
+              const { title, message } = resolveNotificationText(n);
               return (
                 <div key={n.id} className="p-3 rounded-xl bg-stone-50 border border-stone-200 text-xs">
                   <div className="font-bold text-stone-900">{title}</div>
-                  <p className="text-stone-600 mt-0.5">{msg}</p>
+                  <p className="text-stone-600 mt-0.5">{message}</p>
                 </div>
               );
             })}
@@ -257,6 +286,98 @@ export const ParentOverviewPage: React.FC = () => {
         </div>
         <p className="text-emerald-900 leading-relaxed">{t('dashboard.parent.entitlementsDesc')}</p>
       </div>
+
+      {/* Permitted Parent Contact Details Card */}
+      {userProfile && (
+        <div className="bg-white rounded-2xl border border-stone-200 shadow-2xs p-5 space-y-3 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center space-x-2">
+              <UserCheck className="w-4 h-4 text-amber-700" />
+              <h3 className="text-sm font-bold text-stone-900">
+                {t('dashboard.parent.profileTitle')}
+              </h3>
+            </div>
+            {!editingProfile && (
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileName(userProfile.displayName || '');
+                  setProfilePhone(userProfile.phone || '');
+                  setProfileFeedback(null);
+                  setEditingProfile(true);
+                }}
+                className="px-3 py-1.5 rounded-lg border border-stone-300 text-stone-700 hover:bg-stone-50 font-semibold"
+              >
+                {t('dashboard.parent.editProfile')}
+              </button>
+            )}
+          </div>
+
+          {profileFeedback && (
+            <ToastBanner
+              type={profileFeedback.type}
+              message={profileFeedback.message}
+              onDismiss={() => setProfileFeedback(null)}
+            />
+          )}
+
+          {editingProfile ? (
+            <form onSubmit={handleSaveProfile} className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+              <div>
+                <label className="block font-semibold text-stone-700 mb-1">
+                  {t('common.name')} *
+                </label>
+                <input
+                  type="text"
+                  value={profileName}
+                  onChange={(e) => setProfileName(e.target.value)}
+                  required
+                  className="w-full border border-stone-300 rounded-lg px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-stone-700 mb-1">
+                  {t('dashboard.parent.phoneLabel')}
+                </label>
+                <input
+                  type="text"
+                  value={profilePhone}
+                  onChange={(e) => setProfilePhone(e.target.value)}
+                  className="w-full border border-stone-300 rounded-lg px-3 py-2"
+                />
+              </div>
+              <div className="flex items-center space-x-2">
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                  className="px-4 py-2 rounded-lg bg-amber-700 hover:bg-amber-800 text-white font-semibold disabled:opacity-60"
+                >
+                  {savingProfile ? t('common.saving') : t('common.save')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingProfile(false)}
+                  className="px-3 py-2 rounded-lg border border-stone-300 text-stone-700"
+                >
+                  {t('common.cancel')}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="flex flex-wrap gap-6 text-stone-600">
+              <span>
+                <strong>{t('common.name')}:</strong> {userProfile.displayName}
+              </span>
+              <span>
+                <strong>{t('common.email')}:</strong> {userProfile.email}
+              </span>
+              <span>
+                <strong>{t('dashboard.parent.phoneLabel')}:</strong> {userProfile.phone || '—'}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

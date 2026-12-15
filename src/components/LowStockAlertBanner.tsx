@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { AnganwadiCentre, InventoryItem } from '../types';
+import { useLanguage } from '../context/LanguageContext';
 import {
   AlertTriangle,
   AlertCircle,
@@ -44,6 +45,7 @@ export const LowStockAlertBanner: React.FC<LowStockAlertBannerProps> = ({
   onDispatchStock,
   onViewCentre
 }) => {
+  const { t, formatNumber } = useLanguage();
   const [isExpanded, setIsExpanded] = useState(false);
   const [filterSeverity, setFilterSeverity] = useState<'ALL' | 'out_of_stock' | 'critical'>('ALL');
 
@@ -210,15 +212,15 @@ export const LowStockAlertBanner: React.FC<LowStockAlertBannerProps> = ({
           </div>
           <div>
             <span className="font-bold text-emerald-950 block">
-              Nutrition Reserves Normal Across All Centres
+              {t('lowStock.normalTitle')}
             </span>
             <p className="text-[11px] text-emerald-700">
-              All tracked food items in Cloud Firestore inventory are above critical minimum buffer thresholds.
+              {t('lowStock.normalSubtitle')}
             </p>
           </div>
         </div>
         <span className="font-mono text-[10px] font-bold uppercase bg-white text-emerald-800 border border-emerald-300 px-2 py-1 rounded">
-          Buffer Healthy
+          {t('lowStock.bufferHealthy')}
         </span>
       </div>
     );
@@ -235,16 +237,17 @@ export const LowStockAlertBanner: React.FC<LowStockAlertBannerProps> = ({
           <div>
             <div className="flex items-center space-x-2">
               <span className="font-black text-amber-950 text-sm tracking-tight">
-                Critical Low Stock Alert Detected
+                {t('lowStock.alertTitle')}
               </span>
               <span className="text-[10px] font-bold uppercase tracking-wider bg-red-100 text-red-800 border border-red-300 px-2 py-0.5 rounded">
-                Action Required
+                {t('lowStock.actionRequired')}
               </span>
             </div>
             <p className="text-amber-900/90 text-xs mt-0.5">
-              <strong className="font-bold text-amber-950">{alertItems.length} food item(s)</strong> have
-              fallen below safety threshold across{' '}
-              <strong className="font-bold text-amber-950">{affectedCentresCount} Anganwadi centre(s)</strong>.
+              {t('lowStock.itemsBelowThreshold', {
+                items: formatNumber(alertItems.length),
+                centres: formatNumber(affectedCentresCount)
+              })}
             </p>
           </div>
         </div>
@@ -255,10 +258,10 @@ export const LowStockAlertBanner: React.FC<LowStockAlertBannerProps> = ({
             type="button"
             onClick={handleExportRequisitionCSV}
             className="inline-flex items-center space-x-1.5 bg-white hover:bg-amber-100 text-amber-900 font-semibold px-3 py-1.5 rounded-lg border border-amber-300 text-xs shadow-2xs transition-colors"
-            title="Download emergency supply requisition indent"
+            title={t('lowStock.requisitionTooltip')}
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Requisition CSV</span>
+            <span>{t('lowStock.requisitionCsv')}</span>
           </button>
 
           <button
@@ -266,7 +269,11 @@ export const LowStockAlertBanner: React.FC<LowStockAlertBannerProps> = ({
             onClick={() => setIsExpanded(!isExpanded)}
             className="inline-flex items-center space-x-1.5 bg-amber-800 hover:bg-amber-900 text-white font-bold px-3 py-1.5 rounded-lg text-xs shadow-2xs transition-colors"
           >
-            <span>{isExpanded ? 'Hide Items' : `Review ${alertItems.length} Shortage(s)`}</span>
+            <span>
+              {isExpanded
+                ? t('lowStock.hideItems')
+                : t('lowStock.reviewShortages', { count: formatNumber(alertItems.length) })}
+            </span>
             {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
           </button>
         </div>
@@ -274,20 +281,20 @@ export const LowStockAlertBanner: React.FC<LowStockAlertBannerProps> = ({
 
       {/* Breakdown Pills */}
       <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-amber-200/80 text-[11px]">
-        <span className="text-amber-900 font-medium">Shortage Classification:</span>
+        <span className="text-amber-900 font-medium">{t('lowStock.classification')}</span>
         {outOfStockCount > 0 && (
           <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-red-100 text-red-800 border border-red-300 font-semibold">
             <span className="w-1.5 h-1.5 rounded-full bg-red-600 animate-ping" />
-            <span>{outOfStockCount} Out of Stock (0 kg)</span>
+            <span>{t('lowStock.outOfStockCount', { count: formatNumber(outOfStockCount) })}</span>
           </span>
         )}
         {criticalCount > 0 && (
           <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-semibold">
-            <span>{criticalCount} Critical Deficit (&lt;50% threshold)</span>
+            <span>{t('lowStock.criticalDeficitCount', { count: formatNumber(criticalCount) })}</span>
           </span>
         )}
         <span className="text-amber-800 font-normal">
-          • Immediate replenishment required to maintain uninterrupted mid-day meals.
+          {t('lowStock.replenishNotice')}
         </span>
       </div>
 
@@ -297,7 +304,7 @@ export const LowStockAlertBanner: React.FC<LowStockAlertBannerProps> = ({
           {/* Filter Bar */}
           <div className="flex items-center justify-between">
             <span className="font-bold text-amber-950 text-xs">
-              Affected Centres & Depleted Commodities:
+              {t('lowStock.affectedTitle')}
             </span>
             <div className="flex items-center space-x-1">
               <button
@@ -309,7 +316,7 @@ export const LowStockAlertBanner: React.FC<LowStockAlertBannerProps> = ({
                     : 'bg-white text-amber-900 border border-amber-200'
                 }`}
               >
-                All ({alertItems.length})
+                {t('lowStock.all', { count: formatNumber(alertItems.length) })}
               </button>
               {outOfStockCount > 0 && (
                 <button
@@ -321,7 +328,7 @@ export const LowStockAlertBanner: React.FC<LowStockAlertBannerProps> = ({
                       : 'bg-white text-red-800 border border-red-200'
                   }`}
                 >
-                  Out of Stock ({outOfStockCount})
+                  {t('lowStock.outOfStock', { count: formatNumber(outOfStockCount) })}
                 </button>
               )}
               {criticalCount > 0 && (
@@ -334,7 +341,7 @@ export const LowStockAlertBanner: React.FC<LowStockAlertBannerProps> = ({
                       : 'bg-white text-amber-900 border border-amber-200'
                   }`}
                 >
-                  Critical ({criticalCount})
+                  {t('lowStock.critical', { count: formatNumber(criticalCount) })}
                 </button>
               )}
             </div>
@@ -362,15 +369,15 @@ export const LowStockAlertBanner: React.FC<LowStockAlertBannerProps> = ({
                     {item.severity === 'out_of_stock' ? (
                       <span className="text-[10px] uppercase font-bold text-red-700 bg-red-100 px-2 py-0.5 rounded border border-red-200 flex items-center space-x-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-red-600 animate-ping" />
-                        <span>Out of Stock</span>
+                        <span>{t('lowStock.outOfStockBadge')}</span>
                       </span>
                     ) : item.severity === 'critical' ? (
                       <span className="text-[10px] uppercase font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded border border-amber-200">
-                        Critical Deficit
+                        {t('lowStock.criticalDeficitBadge')}
                       </span>
                     ) : (
                       <span className="text-[10px] uppercase font-bold text-stone-700 bg-stone-100 px-2 py-0.5 rounded">
-                        Low Buffer
+                        {t('lowStock.lowBufferBadge')}
                       </span>
                     )}
                   </div>
@@ -390,7 +397,7 @@ export const LowStockAlertBanner: React.FC<LowStockAlertBannerProps> = ({
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-bold text-stone-800">{item.foodItem}</span>
                       <span className="font-extrabold text-red-700 text-sm">
-                        {item.currentStock} {item.unit}
+                        {formatNumber(item.currentStock)} {t(`stock.units.${item.unit}`, item.unit)}
                       </span>
                     </div>
 
@@ -414,9 +421,11 @@ export const LowStockAlertBanner: React.FC<LowStockAlertBannerProps> = ({
                     </div>
 
                     <div className="flex items-center justify-between text-[10px] text-stone-500 pt-0.5">
-                      <span>Threshold: {item.effectiveThreshold} {item.unit}</span>
+                      <span>
+                        {t('lowStock.threshold')}: {formatNumber(item.effectiveThreshold)} {t(`stock.units.${item.unit}`, item.unit)}
+                      </span>
                       <span className="font-semibold text-red-700">
-                        Deficit: -{item.deficit} {item.unit}
+                        {t('lowStock.deficit')}: -{formatNumber(item.deficit)} {t(`stock.units.${item.unit}`, item.unit)}
                       </span>
                     </div>
                   </div>
@@ -425,11 +434,11 @@ export const LowStockAlertBanner: React.FC<LowStockAlertBannerProps> = ({
                   <div className="flex items-center justify-between text-[11px] text-stone-600 px-0.5">
                     <div className="flex items-center space-x-1">
                       <Clock className="w-3 h-3 text-stone-400" />
-                      <span>Supply: </span>
+                      <span>{t('lowStock.supply')}: </span>
                       <strong className={item.daysRemaining <= 1 ? 'text-red-700' : 'text-amber-700'}>
                         {item.daysRemaining <= 0
-                          ? '0 days (Depleted)'
-                          : `~${item.daysRemaining} day(s) left`}
+                          ? t('lowStock.depleted')
+                          : t('lowStock.daysLeft', { days: formatNumber(item.daysRemaining) })}
                       </strong>
                     </div>
 
@@ -440,7 +449,7 @@ export const LowStockAlertBanner: React.FC<LowStockAlertBannerProps> = ({
                         title={item.supervisorName}
                       >
                         <Phone className="w-3 h-3" />
-                        <span className="text-[10px]">Call</span>
+                        <span className="text-[10px]">{t('lowStock.call')}</span>
                       </a>
                     )}
                   </div>
@@ -454,7 +463,7 @@ export const LowStockAlertBanner: React.FC<LowStockAlertBannerProps> = ({
                       onClick={() => onViewCentre(item.centre!)}
                       className="text-[11px] font-semibold text-stone-600 hover:text-stone-900 bg-stone-50 hover:bg-stone-100 px-2.5 py-1.5 rounded-lg border border-stone-200 transition-colors"
                     >
-                      Inspect
+                      {t('lowStock.inspect')}
                     </button>
                   )}
 
@@ -468,7 +477,7 @@ export const LowStockAlertBanner: React.FC<LowStockAlertBannerProps> = ({
                     className="flex-1 inline-flex items-center justify-center space-x-1 text-[11px] font-bold text-white bg-emerald-800 hover:bg-emerald-900 px-2.5 py-1.5 rounded-lg shadow-2xs transition-colors"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>Dispatch Stock</span>
+                    <span>{t('lowStock.dispatchStock')}</span>
                   </button>
                 </div>
               </div>

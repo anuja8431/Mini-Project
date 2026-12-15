@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { addDistributionRecord, getInventory } from '../services/dataService';
+import { getReadableFirestoreError } from '../firebase';
 import { DistributionRecord, InventoryItem } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 import { X, Utensils, AlertCircle, CheckCircle2 } from 'lucide-react';
@@ -70,30 +71,28 @@ export const RecordDistributionModal: React.FC<Props> = ({
     setError(null);
 
     if (!centreId || !centreName) {
-      setError('Please select an Anganwadi centre first.');
+      setError(t('validation.selectCentre'));
       return;
     }
 
     if (!selectedItemName) {
-      setError('Please choose a food item to distribute.');
+      setError(t('validation.selectFoodItem'));
       return;
     }
 
     if (enteredQty <= 0) {
-      setError('Please enter a valid quantity distributed.');
+      setError(t('validation.positiveNumber'));
       return;
     }
 
     if (isOverdraft) {
-      setError(
-        `Quantity (${enteredQty} ${unit}) exceeds available stock (${availableStock} ${unit})! Overdraft is forbidden.`
-      );
+      setError(t('stock.overdraftError'));
       return;
     }
 
     const childrenNum = parseInt(childrenServed, 10);
     if (isNaN(childrenNum) || childrenNum <= 0) {
-      setError('Please enter a valid number of children served.');
+      setError(t('validation.validChildrenCount'));
       return;
     }
 
@@ -122,7 +121,7 @@ export const RecordDistributionModal: React.FC<Props> = ({
       onClose();
     } catch (err) {
       console.error(err);
-      setError(err instanceof Error ? err.message : 'Failed to save daily distribution.');
+      setError(getReadableFirestoreError(err));
     } finally {
       setIsSubmitting(false);
     }
@@ -195,7 +194,7 @@ export const RecordDistributionModal: React.FC<Props> = ({
               >
                 {availableItems.map((item) => (
                   <option key={item.id} value={item.foodItem}>
-                    {item.foodItem} — In Stock: {item.currentStock} {item.unit}
+                    {item.foodItem} — {t('stock.inStockLabel')}: {item.currentStock} {t(`stock.units.${item.unit}`, item.unit)}
                   </option>
                 ))}
               </select>
@@ -234,13 +233,13 @@ export const RecordDistributionModal: React.FC<Props> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block font-semibold text-stone-800 mb-1">
-                {t('modals.quantityDistributed')} ({unit}) *
+                {t('modals.quantityDistributed')} ({t(`stock.units.${unit}`, unit)}) *
               </label>
               <input
                 type="number"
                 step="any"
                 min="0.1"
-                placeholder={`e.g. 4.5`}
+                placeholder="4.5"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
                 className={`w-full border rounded-md px-3 py-2 focus:outline-hidden ${
@@ -259,7 +258,7 @@ export const RecordDistributionModal: React.FC<Props> = ({
               <input
                 type="number"
                 min="1"
-                placeholder="e.g. 42"
+                placeholder="42"
                 value={childrenServed}
                 onChange={(e) => setChildrenServed(e.target.value)}
                 className="w-full border border-stone-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-600 focus:outline-hidden"
@@ -277,16 +276,24 @@ export const RecordDistributionModal: React.FC<Props> = ({
             <div className="flex items-center justify-between font-semibold">
               <span className="flex items-center space-x-1.5">
                 {isOverdraft ? <AlertCircle className="w-4 h-4 text-red-600" /> : <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
-                <span>Stock Calculation Formula:</span>
+                <span>{t('modals.stockFormula')}:</span>
               </span>
               <span className="text-[11px] font-mono">
-                {availableStock} - {enteredQty || 0} = {remainingCalculated} {unit}
+                {availableStock} - {enteredQty || 0} = {remainingCalculated} {t(`stock.units.${unit}`, unit)}
               </span>
             </div>
             <p className="mt-1 text-[11px] leading-relaxed">
               {isOverdraft
-                ? `ERROR: You cannot distribute ${enteredQty} ${unit}. Available stock is only ${availableStock} ${unit}.`
-                : `After this distribution, remaining available stock for ${selectedItemName} will be ${remainingCalculated} ${unit}.`}
+                ? t('stock.formulaOverdraftError', {
+                    entered: enteredQty,
+                    available: availableStock,
+                    unit: t(`stock.units.${unit}`, unit)
+                  })
+                : t('stock.formulaRemainingInfo', {
+                    item: selectedItemName,
+                    remaining: remainingCalculated,
+                    unit: t(`stock.units.${unit}`, unit)
+                  })}
             </p>
           </div>
 
@@ -297,7 +304,7 @@ export const RecordDistributionModal: React.FC<Props> = ({
             </label>
             <input
               type="text"
-              placeholder="e.g. Nutritious khichdi with spinach and turmeric served hot"
+              placeholder={t('modals.placeholders.distRemarks')}
               value={remarks}
               onChange={(e) => setRemarks(e.target.value)}
               className="w-full border border-stone-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-amber-600 focus:outline-hidden"

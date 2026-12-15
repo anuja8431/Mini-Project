@@ -31,12 +31,14 @@ export const TeacherStudentsPage: React.FC = () => {
     'All (With Egg)'
   );
   const [saving, setSaving] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(
     null
   );
 
   const openModal = (student?: Student) => {
     setFeedback(null);
+    setModalError(null);
     if (student) {
       setEditing(student);
       setName(student.name);
@@ -70,11 +72,12 @@ export const TeacherStudentsPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
+    setModalError(null);
     const w = parseFloat(weightKg);
     const h = parseFloat(heightCm);
 
     if (!name.trim() || !dateOfBirth || isNaN(w) || w <= 0 || isNaN(h) || h <= 0) {
-      setFeedback({ type: 'error', message: t('validation.requiredField') });
+      setModalError(t('validation.requiredField'));
       return;
     }
 
@@ -107,12 +110,13 @@ export const TeacherStudentsPage: React.FC = () => {
       );
 
       setModalOpen(false);
+      setModalError(null);
       setFeedback({
         type: 'success',
         message: editing ? t('dashboard.teacher.studentUpdated') : t('dashboard.teacher.studentSaved')
       });
     } catch (err) {
-      setFeedback({ type: 'error', message: getReadableFirestoreError(err) });
+      setModalError(getReadableFirestoreError(err));
     } finally {
       setSaving(false);
     }
@@ -209,14 +213,22 @@ export const TeacherStudentsPage: React.FC = () => {
                 ) : (
                   filtered.map((s) => (
                     <tr key={s.id} className="hover:bg-stone-50">
-                      <td className="px-4 py-3 font-bold text-stone-900">{s.name}</td>
+                      <td className="px-4 py-3">
+                        <div className="font-bold text-stone-900">{s.name}</div>
+                        <div className="text-[10px] text-stone-500">
+                          {t(`dashboard.teacher.${(s.gender || 'other').toLowerCase()}`, s.gender)} • {t('dashboard.teacher.ageFormatted', { years: Math.floor((s.ageMonths || 0) / 12), months: (s.ageMonths || 0) % 12 })}
+                        </div>
+                      </td>
                       <td className="px-4 py-3 font-mono text-[11px]">{s.poshanId}</td>
                       <td className="px-4 py-3">{formatDate(s.dateOfBirth)}</td>
-                      <td className="px-4 py-3 font-semibold">{s.weightKg} kg</td>
+                      <td className="px-4 py-3 font-semibold">{s.weightKg} {t('stock.units.kg')}</td>
                       <td className="px-4 py-3 font-semibold">{s.heightCm} cm</td>
                       <td className="px-4 py-3">
-                        <div>{s.parentName || '—'}</div>
-                        <div className="text-[10px] text-stone-400">{s.parentEmail || ''}</div>
+                        <div className="font-medium text-stone-900">{s.parentName || '—'}</div>
+                        <div className="text-[10px] text-stone-500">{s.parentEmail || ''}</div>
+                        {s.parentPhone && (
+                          <div className="text-[10px] font-mono text-stone-400">{s.parentPhone}</div>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <button
@@ -254,6 +266,13 @@ export const TeacherStudentsPage: React.FC = () => {
             </div>
 
             <div className="p-5 space-y-3">
+              {modalError && (
+                <ToastBanner
+                  type="error"
+                  message={modalError}
+                  onDismiss={() => setModalError(null)}
+                />
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold mb-1">

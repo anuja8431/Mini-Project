@@ -442,7 +442,12 @@ export const AdminUsersPage: React.FC = () => {
                 ) : (
                   filteredUsers.map((u) => (
                     <tr key={u.uid} className="hover:bg-stone-50">
-                      <td className="px-4 py-3 font-semibold text-stone-900">{u.displayName}</td>
+                      <td className="px-4 py-3 font-semibold text-stone-900">
+                        <div>{u.displayName}</div>
+                        {u.phone && (
+                          <div className="text-[10px] font-mono text-stone-400">{u.phone}</div>
+                        )}
+                      </td>
                       <td className="px-4 py-3 font-mono text-[11px]">{u.email}</td>
                       <td className="px-4 py-3">
                         <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded bg-stone-100 border border-stone-200 font-semibold">
@@ -451,10 +456,23 @@ export const AdminUsersPage: React.FC = () => {
                         </span>
                       </td>
                       <td className="px-4 py-3">
-                        <div>{u.centreName || u.district || '—'}</div>
+                        <div>{u.centreName || u.monitoringScope || u.district || '—'}</div>
                         {u.role === 'parent' && u.linkedStudentIds && u.linkedStudentIds.length > 0 && (
-                          <div className="text-[10px] text-amber-800 font-medium">
-                            {u.linkedStudentIds.length} child(ren) linked
+                          <div className="text-[10px] text-amber-800 font-medium space-y-0.5 mt-0.5">
+                            {u.linkedStudentIds.map((sid) => {
+                              const st = students.find((item) => item.id === sid);
+                              return (
+                                <div key={sid}>
+                                  {st ? `${st.name} (${st.poshanId})` : sid}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                        {u.role === 'teacher' && u.centreId && (
+                          <div className="text-[10px] text-teal-800 font-medium mt-0.5">
+                            {students.filter((st) => st.centreId === u.centreId).length}{' '}
+                            {t('dashboard.admin.totalChildren')}
                           </div>
                         )}
                       </td>
@@ -536,7 +554,7 @@ export const AdminUsersPage: React.FC = () => {
                               : 'bg-amber-50 text-amber-800 border border-amber-200'
                           }`}
                         >
-                          {inv.status}
+                          {t(`common.${inv.status}`, inv.status)}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-stone-500">

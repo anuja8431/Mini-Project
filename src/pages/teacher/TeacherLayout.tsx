@@ -7,16 +7,19 @@ import {
   ChefHat,
   Utensils,
   FileCheck,
+  MessageSquareWarning,
   Bell,
   HelpCircle
 } from 'lucide-react';
 import { RoleShell, RoleNavItem } from '../../components/shared/RoleShell';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useNotifications } from '../../context/NotificationContext';
 
 export const TeacherLayout: React.FC = () => {
   const { userProfile } = useAuth();
   const { t } = useLanguage();
+  const { unreadCount } = useNotifications();
 
   const navItems: RoleNavItem[] = [
     { to: '/teacher/dashboard', label: t('nav.teacher.overview'), icon: LayoutDashboard },
@@ -26,7 +29,8 @@ export const TeacherLayout: React.FC = () => {
     { to: '/teacher/preparation', label: t('nav.teacher.preparation'), icon: ChefHat },
     { to: '/teacher/distributions', label: t('nav.teacher.distributions'), icon: Utensils },
     { to: '/teacher/corrections', label: t('nav.teacher.corrections'), icon: FileCheck },
-    { to: '/teacher/notifications', label: t('nav.teacher.notifications'), icon: Bell },
+    { to: '/teacher/complaints', label: t('nav.teacher.complaints'), icon: MessageSquareWarning },
+    { to: '/teacher/notifications', label: t('nav.teacher.notifications'), icon: Bell, badge: unreadCount },
     { to: '/teacher/help', label: t('nav.teacher.help'), icon: HelpCircle }
   ];
 

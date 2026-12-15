@@ -59,7 +59,7 @@ export const TeacherStockPage: React.FC = () => {
                 <div className="flex items-start justify-between">
                   <div>
                     <span className="text-[10px] uppercase font-bold text-stone-400 block">
-                      {item.category}
+                      {t(`stock.categories.${item.category}`, item.category)}
                     </span>
                     <h4 className="text-sm font-bold text-stone-900">{item.foodItem}</h4>
                   </div>
@@ -85,12 +85,12 @@ export const TeacherStockPage: React.FC = () => {
                   <div className="text-[10px] text-stone-500 flex justify-between">
                     <span>{t('stock.currentStock')}</span>
                     <span>
-                      {t('stock.threshold')}: {item.minimumThreshold} {item.unit}
+                      {t('stock.threshold')}: {item.minimumThreshold} {t(`stock.units.${item.unit}`, item.unit)}
                     </span>
                   </div>
                   <div className="text-xl font-extrabold text-stone-900 mt-0.5">
                     {formatNumber(item.currentStock)}{' '}
-                    <span className="text-xs font-medium text-stone-500">{item.unit}</span>
+                    <span className="text-xs font-medium text-stone-500">{t(`stock.units.${item.unit}`, item.unit)}</span>
                   </div>
                 </div>
 
@@ -98,13 +98,13 @@ export const TeacherStockPage: React.FC = () => {
                   <div>
                     <span className="text-stone-400 block">{t('stock.totalReceived')}</span>
                     <span className="font-semibold text-stone-700">
-                      {formatNumber(item.totalReceived)} {item.unit}
+                      {formatNumber(item.totalReceived)} {t(`stock.units.${item.unit}`, item.unit)}
                     </span>
                   </div>
                   <div>
                     <span className="text-stone-400 block">{t('stock.totalDistributed')}</span>
                     <span className="font-semibold text-stone-700">
-                      {formatNumber(item.totalDistributed)} {item.unit}
+                      {formatNumber(item.totalDistributed)} {t(`stock.units.${item.unit}`, item.unit)}
                     </span>
                   </div>
                 </div>
@@ -143,7 +143,7 @@ export const TeacherStockPage: React.FC = () => {
                     <td className="px-4 py-3 font-mono">{formatDate(entry.dateReceived)}</td>
                     <td className="px-4 py-3 font-semibold">{entry.foodItem}</td>
                     <td className="px-4 py-3 font-bold text-emerald-800">
-                      +{formatNumber(entry.quantity)} {entry.unit}
+                      +{formatNumber(entry.quantity)} {t(`stock.units.${entry.unit}`, entry.unit)}
                     </td>
                     <td className="px-4 py-3 font-mono text-[11px]">{entry.supplyReference}</td>
                     <td className="px-4 py-3 text-stone-500">{entry.remarks || '—'}</td>

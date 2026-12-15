@@ -58,7 +58,7 @@ export const ParentDistributionsPage: React.FC = () => {
               <div key={p.id} className="p-4 flex items-center justify-between text-xs">
                 <div>
                   <div className="font-bold text-stone-900">
-                    {p.menuTitle} ({p.mealType})
+                    {p.menuTitle} ({t(`stock.mealTypes.${p.mealType}`, p.mealType)})
                   </div>
                   <div className="text-stone-500 mt-0.5">{p.ingredientsSummary}</div>
                 </div>
@@ -82,12 +82,12 @@ export const ParentDistributionsPage: React.FC = () => {
             {inventory.map((item) => (
               <div key={item.id} className="bg-stone-50 border border-stone-200 rounded-xl p-3">
                 <div className="text-[10px] uppercase font-bold text-stone-400">
-                  {item.category}
+                  {t(`stock.categories.${item.category}`, item.category)}
                 </div>
                 <div className="text-xs font-bold text-stone-900 mt-0.5">{item.foodItem}</div>
                 <div className="mt-2 text-base font-extrabold text-emerald-900">
                   {formatNumber(item.currentStock)}{' '}
-                  <span className="text-[11px] font-normal text-stone-500">{item.unit}</span>
+                  <span className="text-[11px] font-normal text-stone-500">{t(`stock.units.${item.unit}`, item.unit)}</span>
                 </div>
               </div>
             ))}
@@ -109,7 +109,7 @@ export const ParentDistributionsPage: React.FC = () => {
               <div key={entry.id} className="p-4 flex items-center justify-between text-xs">
                 <div>
                   <div className="font-semibold text-stone-900">
-                    {entry.foodItem} (+{formatNumber(entry.quantity)} {entry.unit})
+                    {entry.foodItem} (+{formatNumber(entry.quantity)} {t(`stock.units.${entry.unit}`, entry.unit)})
                   </div>
                   <div className="text-[11px] text-stone-400 mt-0.5">
                     {entry.supplyReference} • {formatDate(entry.dateReceived)}
@@ -170,9 +170,9 @@ export const ParentDistributionsPage: React.FC = () => {
                 filteredDistributions.map((d) => (
                   <tr key={d.id} className="hover:bg-stone-50">
                     <td className="px-4 py-3 font-mono">{formatDate(d.distributionDate)}</td>
-                    <td className="px-4 py-3">{d.mealType}</td>
+                    <td className="px-4 py-3">{t(`stock.mealTypes.${d.mealType}`, d.mealType)}</td>
                     <td className="px-4 py-3 font-semibold">
-                      {d.foodItem} ({formatNumber(d.quantityDistributed)} {d.unit})
+                      {d.foodItem} ({formatNumber(d.quantityDistributed)} {t(`stock.units.${d.unit}`, d.unit)})
                     </td>
                     <td className="px-4 py-3 font-bold text-emerald-800">
                       {formatNumber(d.childrenServed)}

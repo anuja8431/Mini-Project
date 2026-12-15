@@ -5,13 +5,18 @@ import { useLanguage } from '../../context/LanguageContext';
 import { AnganwadiCentre } from '../../types';
 import { CentresList } from '../../components/CentresList';
 import { CentreModal } from '../../components/CentreModal';
+import { CentreDetailModal } from '../../components/CentreDetailModal';
+import { BelagaviCentresMap } from '../../components/BelagaviCentresMap';
 import { ToastBanner } from '../../components/shared/ToastBanner';
 
 export const AdminCentresPage: React.FC = () => {
-  const { centres, inventory, error } = useAdminData();
+  const { centres, inventory, students, users, error } = useAdminData();
   const { t } = useLanguage();
   const [modalOpen, setModalOpen] = useState(false);
   const [centreToEdit, setCentreToEdit] = useState<AnganwadiCentre | null>(null);
+  const [detailCentre, setDetailCentre] = useState<AnganwadiCentre | null>(null);
+
+  const teachers = users.filter((u) => u.role === 'teacher');
 
   return (
     <div className="space-y-6">
@@ -36,6 +41,13 @@ export const AdminCentresPage: React.FC = () => {
         </button>
       </div>
 
+      <BelagaviCentresMap
+        centres={centres}
+        students={students}
+        teachers={teachers}
+        onOpenCentreDetails={(c) => setDetailCentre(c)}
+      />
+
       <CentresList
         centresProp={centres}
         inventory={inventory}
@@ -45,6 +57,17 @@ export const AdminCentresPage: React.FC = () => {
         }}
         onRegisterNew={() => {
           setCentreToEdit(null);
+          setModalOpen(true);
+        }}
+      />
+
+      <CentreDetailModal
+        isOpen={Boolean(detailCentre)}
+        centre={detailCentre}
+        onClose={() => setDetailCentre(null)}
+        onEditCentre={(c) => {
+          setDetailCentre(null);
+          setCentreToEdit(c);
           setModalOpen(true);
         }}
       />

@@ -22,10 +22,25 @@ import { DistributionTrendsChart } from '../../components/DistributionTrendsChar
 import { RecordStockModal } from '../../components/RecordStockModal';
 import { RecentAuditToast } from '../../components/RecentAuditToast';
 import { ToastBanner } from '../../components/shared/ToastBanner';
+import { DemoDatasetPanel } from '../../components/DemoDatasetPanel';
+import { BelagaviCentresMap } from '../../components/BelagaviCentresMap';
+import { CentreDetailModal } from '../../components/CentreDetailModal';
+import { CentreModal } from '../../components/CentreModal';
 
 export const AdminOverviewPage: React.FC = () => {
-  const { centres, inventory, stockEntries, distributions, auditLogs, users, invites, loading, error } =
-    useAdminData();
+  const {
+    centres,
+    inventory,
+    stockEntries,
+    distributions,
+    auditLogs,
+    users,
+    invites,
+    students,
+    attendance,
+    loading,
+    error
+  } = useAdminData();
   const { userProfile } = useAuth();
   const { t, formatNumber } = useLanguage();
   const navigate = useNavigate();
@@ -35,8 +50,17 @@ export const AdminOverviewPage: React.FC = () => {
   const [dispatchFoodItem, setDispatchFoodItem] = useState('Fortified Rice');
   const [exportDropdownOpen, setExportDropdownOpen] = useState(false);
   const [exportSuccess, setExportSuccess] = useState(false);
+  const [detailCentre, setDetailCentre] = useState<AnganwadiCentre | null>(null);
+  const [editCentre, setEditCentre] = useState<AnganwadiCentre | null>(null);
 
-  const totalChildren = centres.reduce((sum, c) => sum + (c.childrenCount || 0), 0);
+  const totalChildren =
+    students.length > 0
+      ? students.filter((s) => s.active).length
+      : centres.reduce((sum, c) => sum + (c.childrenCount || 0), 0);
+  const teachersList = users.filter((u) => u.role === 'teacher');
+  const parentsList = users.filter((u) => u.role === 'parent');
+  const officersList = users.filter((u) => u.role === 'officer');
+  const adminsList = users.filter((u) => u.role === 'admin');
   const totalStockKg = stockEntries
     .filter((s) => s.unit === 'kg')
     .reduce((sum, s) => sum + (s.quantity || 0), 0);
@@ -193,6 +217,9 @@ export const AdminOverviewPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Controlled Demonstration Dataset Controls & Badge */}
+      <DemoDatasetPanel />
+
       {/* Low Stock Banner */}
       <LowStockAlertBanner
         inventory={inventory}
@@ -266,6 +293,113 @@ export const AdminOverviewPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Role Breakdown Summary Bar */}
+      <div className="bg-white rounded-2xl border border-stone-200 shadow-2xs p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs">
+        <div className="bg-stone-50 rounded-xl p-3 border border-stone-200">
+          <span className="text-stone-500 block">{t('nav.admin.centres')}</span>
+          <strong className="text-lg text-stone-900">{formatNumber(centres.length)}</strong>
+        </div>
+        <div className="bg-stone-50 rounded-xl p-3 border border-stone-200">
+          <span className="text-stone-500 block">{t('dashboard.admin.tabTeachers')}</span>
+          <strong className="text-lg text-teal-800">{formatNumber(teachersList.length)}</strong>
+        </div>
+        <div className="bg-stone-50 rounded-xl p-3 border border-stone-200">
+          <span className="text-stone-500 block">{t('dashboard.admin.totalChildren')}</span>
+          <strong className="text-lg text-amber-800">{formatNumber(totalChildren)}</strong>
+        </div>
+        <div className="bg-stone-50 rounded-xl p-3 border border-stone-200">
+          <span className="text-stone-500 block">{t('dashboard.admin.tabParents')}</span>
+          <strong className="text-lg text-orange-800">{formatNumber(parentsList.length)}</strong>
+        </div>
+        <div className="bg-stone-50 rounded-xl p-3 border border-stone-200">
+          <span className="text-stone-500 block">{t('dashboard.admin.tabOfficers')}</span>
+          <strong className="text-lg text-blue-800">{formatNumber(officersList.length)}</strong>
+        </div>
+        <div className="bg-stone-50 rounded-xl p-3 border border-stone-200">
+          <span className="text-stone-500 block">{t('roles.admin')}</span>
+          <strong className="text-lg text-emerald-800">{formatNumber(adminsList.length)}</strong>
+        </div>
+      </div>
+
+      {/* Centre-wise Live Firestore Statistics */}
+      <div className="bg-white rounded-2xl border border-stone-200 shadow-2xs overflow-hidden">
+        <div className="p-4 border-b border-stone-200 bg-stone-50 flex items-center justify-between text-xs font-bold text-stone-800">
+          <span>{t('dashboard.admin.centreStatsTitle')}</span>
+          <span className="text-[11px] font-medium text-stone-500">
+            {formatNumber(centres.length)} {t('nav.admin.centres')}
+          </span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs text-stone-700">
+            <thead className="bg-stone-100 border-b border-stone-200 font-semibold">
+              <tr>
+                <th className="px-4 py-3">{t('common.centre')}</th>
+                <th className="px-4 py-3">{t('map.assignedTeacher')}</th>
+                <th className="px-4 py-3 text-center">{t('map.studentCount')}</th>
+                <th className="px-4 py-3 text-center">{t('nav.teacher.attendance')}</th>
+                <th className="px-4 py-3">{t('stock.currentStock')}</th>
+                <th className="px-4 py-3">{t('stock.totalDistributed')}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-100">
+              {centres.map((c) => {
+                const cTeacher = teachersList.find(
+                  (u) => u.centreId === c.id || u.uid === c.assignedTeacherId
+                );
+                const cStudents = students.filter((s) => s.centreId === c.id && s.active);
+                const cAttendance = attendance.filter((a) => a.centreId === c.id);
+                const cPresent = cAttendance.filter((a) => a.status === 'present').length;
+                const cStockKg = inventory
+                  .filter((i) => i.centreId === c.id && i.unit === 'kg')
+                  .reduce((sum, i) => sum + i.currentStock, 0);
+                const cDistKg = distributions
+                  .filter((d) => d.centreId === c.id && d.unit === 'kg')
+                  .reduce((sum, d) => sum + d.quantityDistributed, 0);
+                return (
+                  <tr
+                    key={c.id}
+                    onClick={() => setDetailCentre(c)}
+                    className="hover:bg-emerald-50/40 cursor-pointer"
+                  >
+                    <td className="px-4 py-3">
+                      <div className="font-bold text-stone-900">{c.name}</div>
+                      <div className="text-[11px] font-mono text-stone-500">
+                        {c.code} • {c.locality || c.taluka}, {c.district}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      {cTeacher?.displayName || c.assignedTeacherName || '—'}
+                    </td>
+                    <td className="px-4 py-3 text-center font-bold text-amber-800">
+                      {formatNumber(cStudents.length)}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      {cAttendance.length > 0
+                        ? `${formatNumber(cPresent)} / ${formatNumber(cAttendance.length)}`
+                        : '—'}
+                    </td>
+                    <td className="px-4 py-3 font-semibold text-emerald-900">
+                      {formatNumber(Number(cStockKg.toFixed(2)))} {t('stock.units.kg')}
+                    </td>
+                    <td className="px-4 py-3 font-semibold">
+                      {formatNumber(Number(cDistKg.toFixed(2)))} {t('stock.units.kg')}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Belagavi Regional Map */}
+      <BelagaviCentresMap
+        centres={centres}
+        students={students}
+        teachers={teachersList}
+        onOpenCentreDetails={(c) => setDetailCentre(c)}
+      />
+
       {/* Trends Chart */}
       <DistributionTrendsChart
         centres={centres}
@@ -286,6 +420,23 @@ export const AdminOverviewPage: React.FC = () => {
         auditLogs={auditLogs}
         centres={centres}
         onInvestigate={handleInvestigate}
+      />
+
+      <CentreDetailModal
+        isOpen={Boolean(detailCentre)}
+        centre={detailCentre}
+        onClose={() => setDetailCentre(null)}
+        onEditCentre={(c) => {
+          setDetailCentre(null);
+          setEditCentre(c);
+        }}
+      />
+
+      <CentreModal
+        isOpen={Boolean(editCentre)}
+        centreToEdit={editCentre}
+        onClose={() => setEditCentre(null)}
+        onSuccess={() => setEditCentre(null)}
       />
     </div>
   );

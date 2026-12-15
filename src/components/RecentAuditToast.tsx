@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { AuditLog, AnganwadiCentre } from '../types';
 import { isSuspiciousAuditActivity } from '../services/dataService';
+import { useLanguage } from '../context/LanguageContext';
 import {
   ShieldAlert,
   AlertTriangle,
@@ -30,6 +31,7 @@ export const RecentAuditToast: React.FC<Props> = ({
   onInvestigate,
   onSimulateTest
 }) => {
+  const { t, formatDate, formatNumber } = useLanguage();
   const [dismissedIds, setDismissedIds] = useState<Set<string>>(() => {
     try {
       const saved = sessionStorage.getItem('dismissed_audit_alerts');
@@ -151,27 +153,27 @@ export const RecentAuditToast: React.FC<Props> = ({
 
   const currentLog = suspiciousLogs[currentIndex] || suspiciousLogs[0];
   const centre = centres.find((c) => c.id === currentLog.centreId || c.code === currentLog.centreId);
-  const centreDisplayName = centre ? `${centre.name} (${centre.code})` : currentLog.centreId || 'All Sectors / Central';
+  const centreDisplayName = centre ? `${centre.name} (${centre.code})` : currentLog.centreId || t('auditToast.allSectors');
 
   const formatRelativeTime = (isoString: string) => {
     try {
       const diffMs = Date.now() - new Date(isoString).getTime();
       const diffMins = Math.floor(diffMs / 60000);
-      if (diffMins < 1) return 'Just now';
-      if (diffMins === 1) return '1 minute ago';
-      if (diffMins < 60) return `${diffMins} minutes ago`;
+      if (diffMins < 1) return t('auditToast.justNow');
+      if (diffMins === 1) return t('auditToast.oneMinAgo');
+      if (diffMins < 60) return t('auditToast.minsAgo', { count: diffMins });
       const diffHours = Math.floor(diffMins / 60);
-      if (diffHours === 1) return '1 hour ago';
-      if (diffHours < 24) return `${diffHours} hours ago`;
-      return new Date(isoString).toLocaleDateString();
+      if (diffHours === 1) return t('auditToast.oneHourAgo');
+      if (diffHours < 24) return t('auditToast.hoursAgo', { count: diffHours });
+      return formatDate(isoString);
     } catch {
-      return 'Recent';
+      return t('auditToast.recent');
     }
   };
 
   return (
     <aside
-      aria-label="Recent Audit Activity Notifications"
+      aria-label={t('auditToast.recentActivity')}
       className="fixed bottom-5 right-5 z-50 max-w-md w-[calc(100vw-2.5rem)] sm:w-[420px] transition-all duration-300 ease-out"
     >
       <div className="bg-white border-2 border-rose-400 rounded-xl shadow-2xl overflow-hidden backdrop-blur-md">
@@ -185,11 +187,12 @@ export const RecentAuditToast: React.FC<Props> = ({
             <div className="flex items-center space-x-1.5">
               <ShieldAlert className="w-4 h-4 text-amber-300" />
               <span className="text-xs font-bold tracking-wide uppercase">
-                Recent Audit Activity
+                {t('auditToast.recentActivity')}
               </span>
             </div>
             <span className="text-[10px] font-semibold bg-rose-700/80 px-1.5 py-0.5 rounded border border-rose-500/40">
-              {suspiciousLogs.length} {suspiciousLogs.length === 1 ? 'Alert' : 'Alerts'}
+              {formatNumber(suspiciousLogs.length)}{' '}
+              {suspiciousLogs.length === 1 ? t('auditToast.alertSingular') : t('auditToast.alertPlural')}
             </span>
           </div>
 
@@ -198,7 +201,7 @@ export const RecentAuditToast: React.FC<Props> = ({
             <button
               type="button"
               onClick={() => setSoundEnabled(!soundEnabled)}
-              title={soundEnabled ? 'Mute alert sound' : 'Enable alert sound'}
+              title={soundEnabled ? t('auditToast.muteSound') : t('auditToast.enableSound')}
               className="p-1 rounded text-rose-200 hover:text-white hover:bg-rose-700/60 transition-colors"
             >
               {soundEnabled ? <Bell className="w-3.5 h-3.5" /> : <BellOff className="w-3.5 h-3.5 text-rose-400" />}
@@ -210,14 +213,14 @@ export const RecentAuditToast: React.FC<Props> = ({
               onClick={() => setIsMinimized(!isMinimized)}
               className="px-1.5 py-0.5 text-[11px] font-medium text-rose-200 hover:text-white hover:bg-rose-700/60 rounded transition-colors"
             >
-              {isMinimized ? 'Expand' : 'Hide'}
+              {isMinimized ? t('auditToast.expand') : t('auditToast.hide')}
             </button>
 
             {/* Dismiss Active Log */}
             <button
               type="button"
               onClick={() => handleDismiss(currentLog.id)}
-              title="Dismiss this alert"
+              title={t('auditToast.dismissAlert')}
               className="p-1 rounded text-rose-200 hover:text-white hover:bg-rose-700/60 transition-colors"
             >
               <X className="w-4 h-4" />
@@ -238,7 +241,7 @@ export const RecentAuditToast: React.FC<Props> = ({
               </span>
             </div>
             <span className="text-[11px] font-semibold text-rose-700 shrink-0 ml-2 underline">
-              View ({suspiciousLogs.length})
+              {t('auditToast.viewCount', { count: formatNumber(suspiciousLogs.length) })}
             </span>
           </div>
         ) : (
@@ -252,7 +255,7 @@ export const RecentAuditToast: React.FC<Props> = ({
                 </span>
                 <span className="ml-2 inline-flex items-center text-[11px] text-amber-700 font-medium">
                   <AlertTriangle className="w-3 h-3 mr-1 text-amber-600" />
-                  Manual Record Modification
+                  {t('auditToast.manualModification')}
                 </span>
               </div>
 
@@ -273,16 +276,16 @@ export const RecentAuditToast: React.FC<Props> = ({
             <div className="grid grid-cols-1 gap-1.5 text-[11px] text-stone-600 border-t border-stone-100 pt-2">
               <div className="flex items-center space-x-1.5 truncate">
                 <Building2 className="w-3.5 h-3.5 text-stone-400 shrink-0" />
-                <span className="text-stone-500">Centre:</span>
+                <span className="text-stone-500">{t('auditToast.centre')}:</span>
                 <span className="font-medium text-stone-800 truncate">{centreDisplayName}</span>
               </div>
 
               <div className="flex items-center space-x-1.5 truncate">
                 <User className="w-3.5 h-3.5 text-stone-400 shrink-0" />
-                <span className="text-stone-500">Operator:</span>
+                <span className="text-stone-500">{t('auditToast.operator')}:</span>
                 <span className="font-mono text-stone-800 truncate">{currentLog.userEmail}</span>
                 <span className="text-[10px] uppercase font-bold text-stone-600 bg-stone-200 px-1 py-0.2 rounded">
-                  {currentLog.userRole}
+                  {t(`roles.${currentLog.userRole}`, currentLog.userRole)}
                 </span>
               </div>
             </div>
@@ -296,18 +299,21 @@ export const RecentAuditToast: React.FC<Props> = ({
                     type="button"
                     onClick={() => setCurrentIndex((prev) => (prev > 0 ? prev - 1 : suspiciousLogs.length - 1))}
                     className="p-1 rounded hover:bg-stone-100 text-stone-600 transition-colors"
-                    title="Previous suspicious alert"
+                    title={t('auditToast.prevAlert')}
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
                   <span className="text-[11px] font-medium font-mono text-stone-700">
-                    {currentIndex + 1} of {suspiciousLogs.length}
+                    {t('auditToast.ofTotal', {
+                      current: formatNumber(currentIndex + 1),
+                      total: formatNumber(suspiciousLogs.length)
+                    })}
                   </span>
                   <button
                     type="button"
                     onClick={() => setCurrentIndex((prev) => (prev < suspiciousLogs.length - 1 ? prev + 1 : 0))}
                     className="p-1 rounded hover:bg-stone-100 text-stone-600 transition-colors"
-                    title="Next suspicious alert"
+                    title={t('auditToast.nextAlert')}
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -315,7 +321,7 @@ export const RecentAuditToast: React.FC<Props> = ({
               ) : (
                 <span className="text-[11px] text-stone-400 flex items-center">
                   <ShieldAlert className="w-3 h-3 mr-1 text-emerald-600" />
-                  Immutable Firestore Ledger
+                  {t('auditToast.immutableLedger')}
                 </span>
               )}
 
@@ -326,7 +332,7 @@ export const RecentAuditToast: React.FC<Props> = ({
                   onClick={() => handleDismiss(currentLog.id)}
                   className="px-2.5 py-1 text-xs text-stone-600 hover:text-stone-900 hover:bg-stone-100 rounded font-medium transition-colors"
                 >
-                  Dismiss
+                  {t('auditToast.dismiss')}
                 </button>
 
                 <button
@@ -335,7 +341,7 @@ export const RecentAuditToast: React.FC<Props> = ({
                   className="inline-flex items-center px-3 py-1 bg-rose-900 hover:bg-rose-950 text-white rounded text-xs font-semibold shadow-xs transition-colors"
                 >
                   <ExternalLink className="w-3 h-3 mr-1" />
-                  Investigate
+                  {t('auditToast.investigate')}
                 </button>
               </div>
             </div>
@@ -348,10 +354,10 @@ export const RecentAuditToast: React.FC<Props> = ({
                   onClick={handleDismissAll}
                   className="hover:text-stone-700 underline text-stone-500"
                 >
-                  Dismiss all ({suspiciousLogs.length})
+                  {t('auditToast.dismissAll', { count: formatNumber(suspiciousLogs.length) })}
                 </button>
               ) : (
-                <span>Recorded to anti-tamper log</span>
+                <span>{t('auditToast.recordedAntiTamper')}</span>
               )}
 
               {onSimulateTest && (
@@ -360,10 +366,10 @@ export const RecentAuditToast: React.FC<Props> = ({
                   onClick={handleSimulateClick}
                   disabled={isSimulating}
                   className="text-stone-400 hover:text-rose-700 flex items-center space-x-1 transition-colors"
-                  title="Simulate a sample suspicious record adjustment to test alerts"
+                  title={t('auditToast.simulateTest')}
                 >
                   <Sparkles className="w-3 h-3 text-amber-500" />
-                  <span>{isSimulating ? 'Logging test...' : 'Simulate Test Alert'}</span>
+                  <span>{isSimulating ? t('auditToast.simulating') : t('auditToast.simulateTest')}</span>
                 </button>
               )}
             </div>

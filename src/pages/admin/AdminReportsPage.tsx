@@ -110,12 +110,12 @@ export const AdminReportsPage: React.FC = () => {
                     <td className="px-4 py-3 font-medium text-stone-900">{d.centreName}</td>
                     <td className="px-4 py-3">
                       <span className="bg-amber-100 text-amber-900 px-2 py-0.5 rounded text-[11px] font-medium">
-                        {d.mealType}
+                        {t(`stock.mealTypes.${d.mealType}`, d.mealType)}
                       </span>
                     </td>
                     <td className="px-4 py-3 font-semibold">{d.foodItem}</td>
                     <td className="px-4 py-3 font-semibold">
-                      {formatNumber(d.quantityDistributed)} {d.unit}
+                      {formatNumber(d.quantityDistributed)} {t(`stock.units.${d.unit}`, d.unit)}
                     </td>
                     <td className="px-4 py-3 text-center font-bold text-emerald-800">
                       {formatNumber(d.childrenServed)}

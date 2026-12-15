@@ -55,15 +55,18 @@ service cloud.firestore {
     }
 
     function isTeacherOfCentre(centreId) {
-      return isAdmin() || (isTeacher() && 'centreId' in userDoc() && userDoc().centreId == centreId);
+      return isAdmin() || (isTeacher() && userDoc().get('centreId', '') == centreId);
     }
 
     function isParentOfCentre(centreId) {
-      return isParent() && 'centreId' in userDoc() && userDoc().centreId == centreId;
+      return isParent() && userDoc().get('centreId', '') == centreId;
     }
 
     function isParentOfStudent(studentId) {
-      return isParent() && 'linkedStudentIds' in userDoc() && studentId in userDoc().linkedStudentIds;
+      return isParent() &&
+             'linkedStudentIds' in userDoc() &&
+             userDoc().linkedStudentIds is list &&
+             studentId in userDoc().linkedStudentIds;
     }
 
     function officerHasDistrictRestriction() {
@@ -110,7 +113,7 @@ service cloud.firestore {
     }
 
     function keysSubsetOf(dataKeys, allowedKeys) {
-      return dataKeys.all(k, k in allowedKeys);
+      return dataKeys.hasOnly(allowedKeys);
     }
 
     function validTimestampField(val) {
@@ -124,8 +127,9 @@ service cloud.firestore {
     function isValidUserProfile(data) {
       let allowedKeys = [
         'uid', 'email', 'displayName', 'role', 'centreId', 'centreName',
-        'district', 'linkedStudentIds', 'active', 'phone', 'photoURL',
-        'createdAt', 'updatedAt'
+        'district', 'state', 'monitoringScope', 'permissions',
+        'linkedStudentIds', 'active', 'phone', 'photoURL',
+        'isDemo', 'demoBatchId', 'createdAt', 'updatedAt'
       ];
       return keysSubsetOf(data.keys(), allowedKeys) &&
              'uid' in data && maxLen128(data.uid) &&
@@ -137,9 +141,14 @@ service cloud.firestore {
              (!('centreId' in data) || data.centreId == null || maxLen128(data.centreId)) &&
              (!('centreName' in data) || data.centreName == null || maxLen100(data.centreName)) &&
              (!('district' in data) || data.district == null || maxLen60(data.district)) &&
+             (!('state' in data) || data.state == null || maxLen60(data.state)) &&
+             (!('monitoringScope' in data) || data.monitoringScope == null || maxLen100(data.monitoringScope)) &&
+             (!('permissions' in data) || data.permissions is list) &&
              (!('linkedStudentIds' in data) || data.linkedStudentIds is list) &&
              (!('phone' in data) || data.phone == null || maxLen20(data.phone)) &&
              (!('photoURL' in data) || data.photoURL == null || maxLen300(data.photoURL)) &&
+             (!('isDemo' in data) || data.isDemo is bool) &&
+             (!('demoBatchId' in data) || maxLen60(data.demoBatchId)) &&
              (!('updatedAt' in data) || validTimestampField(data.updatedAt));
     }
 
@@ -147,7 +156,7 @@ service cloud.firestore {
       let allowedKeys = [
         'inviteId', 'email', 'displayName', 'assignedRole', 'centreId', 'centreName',
         'district', 'linkedStudentIds', 'active', 'status', 'claimedByUid',
-        'claimedAt', 'createdBy', 'createdAt', 'updatedAt'
+        'claimedAt', 'isDemo', 'demoBatchId', 'createdBy', 'createdAt', 'updatedAt'
       ];
       return keysSubsetOf(data.keys(), allowedKeys) &&
              'email' in data && maxLen100(data.email) &&
@@ -161,9 +170,12 @@ service cloud.firestore {
 
     function isValidCentre(data) {
       let allowedKeys = [
-        'code', 'name', 'district', 'taluka', 'village', 'state', 'address',
-        'childrenCount', 'contactPhone', 'supervisorName', 'assignedTeachers',
-        'active', 'createdAt', 'updatedAt'
+        'code', 'name', 'locality', 'district', 'taluka', 'village', 'state', 'country',
+        'pinCode', 'address', 'latitude', 'longitude', 'mapLocation', 'coordinateAccuracy',
+        'coordinateSource', 'childrenCount', 'contactPhone', 'contactEmail',
+        'supervisorName', 'assignedTeacherId', 'assignedTeacherName', 'assignedTeachers',
+        'monitoringScope', 'assignedOfficerId', 'active', 'isDemo', 'demoBatchId',
+        'createdAt', 'updatedAt'
       ];
       return keysSubsetOf(data.keys(), allowedKeys) &&
              'code' in data && maxLen30(data.code) &&
@@ -175,20 +187,35 @@ service cloud.firestore {
              'active' in data && data.active is bool &&
              'createdAt' in data && validTimestampField(data.createdAt) &&
              'updatedAt' in data && validTimestampField(data.updatedAt) &&
+             (!('locality' in data) || maxLen100(data.locality)) &&
              (!('contactPhone' in data) || maxLen20(data.contactPhone)) &&
+             (!('contactEmail' in data) || maxLen100(data.contactEmail)) &&
              (!('village' in data) || maxLen100(data.village)) &&
              (!('state' in data) || maxLen60(data.state)) &&
+             (!('country' in data) || maxLen60(data.country)) &&
+             (!('pinCode' in data) || maxLen20(data.pinCode)) &&
+             (!('latitude' in data) || (data.latitude is number && data.latitude >= -90 && data.latitude <= 90)) &&
+             (!('longitude' in data) || (data.longitude is number && data.longitude >= -180 && data.longitude <= 180)) &&
+             (!('mapLocation' in data) || data.mapLocation is map) &&
+             (!('coordinateAccuracy' in data) || data.coordinateAccuracy in ['locality_approximate', 'verified_address']) &&
+             (!('coordinateSource' in data) || maxLen100(data.coordinateSource)) &&
              (!('supervisorName' in data) || maxLen100(data.supervisorName)) &&
-             (!('assignedTeachers' in data) || data.assignedTeachers is list);
+             (!('assignedTeacherId' in data) || maxLen128(data.assignedTeacherId)) &&
+             (!('assignedTeacherName' in data) || maxLen100(data.assignedTeacherName)) &&
+             (!('assignedTeachers' in data) || data.assignedTeachers is list) &&
+             (!('monitoringScope' in data) || maxLen100(data.monitoringScope)) &&
+             (!('assignedOfficerId' in data) || maxLen128(data.assignedOfficerId)) &&
+             (!('isDemo' in data) || data.isDemo is bool) &&
+             (!('demoBatchId' in data) || maxLen60(data.demoBatchId));
     }
 
     function isValidStudent(data) {
       let allowedKeys = [
-        'name', 'dateOfBirth', 'ageMonths', 'gender', 'poshanId', 'centreId',
-        'centreName', 'district', 'parentUid', 'parentEmail', 'parentName',
-        'parentPhone', 'weightKg', 'heightCm', 'whoMedianWeightKg', 'whoSdUnitKg',
-        'whoMedianHeightCm', 'bloodGroup', 'dietaryPreference', 'growthHistory',
-        'active', 'createdBy', 'createdAt', 'updatedAt'
+        'name', 'dateOfBirth', 'ageMonths', 'ageYears', 'gender', 'poshanId', 'centreId',
+        'centreName', 'district', 'teacherId', 'enrollmentDate', 'parentUid', 'parentEmail',
+        'parentName', 'parentPhone', 'weightKg', 'heightCm', 'whoMedianWeightKg',
+        'whoSdUnitKg', 'whoMedianHeightCm', 'bloodGroup', 'dietaryPreference',
+        'growthHistory', 'active', 'isDemo', 'demoBatchId', 'createdBy', 'createdAt', 'updatedAt'
       ];
       return keysSubsetOf(data.keys(), allowedKeys) &&
              'name' in data && maxLen100(data.name) &&
@@ -203,14 +230,19 @@ service cloud.firestore {
              'active' in data && data.active is bool &&
              'createdBy' in data && maxLen128(data.createdBy) &&
              'createdAt' in data && validTimestampField(data.createdAt) &&
-             'updatedAt' in data && validTimestampField(data.updatedAt);
+             'updatedAt' in data && validTimestampField(data.updatedAt) &&
+             (!('ageYears' in data) || isNonNegative(data.ageYears)) &&
+             (!('teacherId' in data) || maxLen128(data.teacherId)) &&
+             (!('enrollmentDate' in data) || maxLen20(data.enrollmentDate)) &&
+             (!('isDemo' in data) || data.isDemo is bool) &&
+             (!('demoBatchId' in data) || maxLen60(data.demoBatchId));
     }
 
     function isValidAttendance(data) {
       let allowedKeys = [
         'studentId', 'studentName', 'centreId', 'centreName', 'district',
         'date', 'status', 'mealServed', 'notes', 'markedBy', 'markedByName',
-        'createdAt', 'updatedAt'
+        'isDemo', 'demoBatchId', 'createdAt', 'updatedAt'
       ];
       return keysSubsetOf(data.keys(), allowedKeys) &&
              'studentId' in data && maxLen128(data.studentId) &&
@@ -221,14 +253,15 @@ service cloud.firestore {
              'mealServed' in data && data.mealServed is bool &&
              'markedBy' in data && maxLen128(data.markedBy) &&
              'createdAt' in data && validTimestampField(data.createdAt) &&
-             'updatedAt' in data && validTimestampField(data.updatedAt);
+             'updatedAt' in data && validTimestampField(data.updatedAt) &&
+             (!('notes' in data) || maxLen300(data.notes));
     }
 
     function isValidStockEntry(data) {
       let allowedKeys = [
         'centreId', 'centreName', 'district', 'foodItem', 'category', 'quantity',
         'unit', 'dateReceived', 'supplyReference', 'remarks', 'teacherId',
-        'teacherName', 'recordedBy', 'createdAt'
+        'teacherName', 'recordedBy', 'isDemo', 'demoBatchId', 'createdAt'
       ];
       return keysSubsetOf(data.keys(), allowedKeys) &&
              'centreId' in data && maxLen128(data.centreId) &&
@@ -244,14 +277,16 @@ service cloud.firestore {
              (!('supplyReference' in data) || maxLen100(data.supplyReference)) &&
              (!('remarks' in data) || maxLen300(data.remarks)) &&
              (!('teacherName' in data) || maxLen100(data.teacherName)) &&
-             (!('recordedBy' in data) || maxLen128(data.recordedBy));
+             (!('recordedBy' in data) || maxLen128(data.recordedBy)) &&
+             (!('isDemo' in data) || data.isDemo is bool) &&
+             (!('demoBatchId' in data) || maxLen60(data.demoBatchId));
     }
 
     function isValidFoodPreparation(data) {
       let allowedKeys = [
         'centreId', 'centreName', 'district', 'date', 'mealType', 'menuTitle',
         'ingredientsSummary', 'plannedChildrenCount', 'hygieneVerified',
-        'remarks', 'recordedBy', 'recordedByName', 'createdAt', 'updatedAt'
+        'remarks', 'recordedBy', 'recordedByName', 'isDemo', 'demoBatchId', 'createdAt', 'updatedAt'
       ];
       return keysSubsetOf(data.keys(), allowedKeys) &&
              'centreId' in data && maxLen128(data.centreId) &&
@@ -262,14 +297,16 @@ service cloud.firestore {
              'plannedChildrenCount' in data && isNonNegative(data.plannedChildrenCount) &&
              'hygieneVerified' in data && data.hygieneVerified is bool &&
              'recordedBy' in data && maxLen128(data.recordedBy) &&
-             'createdAt' in data && validTimestampField(data.createdAt);
+             'createdAt' in data && validTimestampField(data.createdAt) &&
+             (!('remarks' in data) || maxLen300(data.remarks)) &&
+             (!('recordedByName' in data) || maxLen100(data.recordedByName));
     }
 
     function isValidDistributionRecord(data) {
       let allowedKeys = [
         'centreId', 'centreName', 'district', 'distributionDate', 'foodItem',
         'quantityDistributed', 'unit', 'childrenServed', 'mealType', 'remarks',
-        'teacherId', 'teacherName', 'recordedBy', 'createdAt'
+        'teacherId', 'teacherName', 'recordedBy', 'isDemo', 'demoBatchId', 'createdAt'
       ];
       return keysSubsetOf(data.keys(), allowedKeys) &&
              'centreId' in data && maxLen128(data.centreId) &&
@@ -285,13 +322,16 @@ service cloud.firestore {
              (!('unit' in data) || data.unit in ['kg', 'litres', 'packets', 'quintals', 'units']) &&
              (!('remarks' in data) || maxLen300(data.remarks)) &&
              (!('teacherName' in data) || maxLen100(data.teacherName)) &&
-             (!('recordedBy' in data) || maxLen128(data.recordedBy));
+             (!('recordedBy' in data) || maxLen128(data.recordedBy)) &&
+             (!('isDemo' in data) || data.isDemo is bool) &&
+             (!('demoBatchId' in data) || maxLen60(data.demoBatchId));
     }
 
     function isValidInventoryItem(data) {
       let allowedKeys = [
         'id', 'centreId', 'district', 'foodItem', 'category', 'unit',
-        'totalReceived', 'totalDistributed', 'currentStock', 'minimumThreshold', 'lastUpdated'
+        'totalReceived', 'totalDistributed', 'currentStock', 'minimumThreshold',
+        'isDemo', 'demoBatchId', 'lastUpdated'
       ];
       return keysSubsetOf(data.keys(), allowedKeys) &&
              'centreId' in data && maxLen128(data.centreId) &&
@@ -304,13 +344,15 @@ service cloud.firestore {
              (!('totalReceived' in data) || isNonNegative(data.totalReceived)) &&
              (!('totalDistributed' in data) || isNonNegative(data.totalDistributed)) &&
              (!('minimumThreshold' in data) || isNonNegative(data.minimumThreshold)) &&
+             (!('isDemo' in data) || data.isDemo is bool) &&
+             (!('demoBatchId' in data) || maxLen60(data.demoBatchId)) &&
              (!('lastUpdated' in data) || validTimestampField(data.lastUpdated));
     }
 
     function isValidAuditLog(data) {
       let allowedKeys = [
         'centreId', 'action', 'details', 'collection', 'documentId',
-        'userId', 'userEmail', 'userRole', 'timestamp'
+        'userId', 'userEmail', 'userRole', 'isDemo', 'demoBatchId', 'timestamp'
       ];
       return keysSubsetOf(data.keys(), allowedKeys) &&
              'action' in data && maxLen100(data.action) &&
@@ -321,21 +363,93 @@ service cloud.firestore {
              (!('collection' in data) || maxLen60(data.collection)) &&
              (!('documentId' in data) || maxLen128(data.documentId)) &&
              (!('userEmail' in data) || maxLen100(data.userEmail)) &&
-             (!('userRole' in data) || isValidRole(data.userRole));
+             (!('userRole' in data) || isValidRole(data.userRole)) &&
+             (!('isDemo' in data) || data.isDemo is bool) &&
+             (!('demoBatchId' in data) || maxLen60(data.demoBatchId));
     }
 
     function isValidNotification(data) {
       let allowedKeys = [
-        'recipientUid', 'targetRole', 'studentId', 'centreId', 'centreName',
-        'type', 'title', 'message', 'titleKn', 'messageKn', 'titleHi', 'messageHi',
-        'metadata', 'read', 'readBy', 'createdBy', 'createdAt'
+        'notificationId', 'recipientUid', 'recipientUserId', 'targetRole', 'recipientRole',
+        'studentId', 'centreId', 'centreName', 'district', 'complaintId',
+        'type', 'category', 'priority',
+        'title', 'message', 'titleKn', 'messageKn', 'titleHi', 'messageHi', 'titleMr', 'messageMr',
+        'titleKey', 'messageKey', 'messageParams',
+        'metadata', 'read', 'isRead', 'readBy', 'readAt',
+        'isConfidentialToTeacher', 'isPrivateToParent', 'isSensitive',
+        'isDemo', 'demoBatchId', 'createdBy', 'createdAt'
       ];
       return keysSubsetOf(data.keys(), allowedKeys) &&
              'centreId' in data && maxLen128(data.centreId) &&
-             'type' in data && data.type in ['stock_delivery', 'meal_served', 'attendance', 'growth_alert', 'correction_request', 'system'] &&
-             'title' in data && maxLen128(data.title) &&
+             'type' in data && data.type in [
+               'stock_delivery', 'meal_served', 'attendance', 'growth_alert', 'correction_request',
+               'stock_shortage', 'teacher_complaint', 'parent_grievance', 'admin_escalation',
+               'officer_update', 'status_update', 'system'
+             ] &&
+             'title' in data && maxLen200(data.title) &&
              'message' in data && maxLen500(data.message) &&
              'read' in data && data.read is bool &&
+             'createdAt' in data && validTimestampField(data.createdAt) &&
+             (!('targetRole' in data) || data.targetRole == null || data.targetRole in ['admin', 'teacher', 'parent', 'officer', 'all', 'direct']) &&
+             (!('recipientRole' in data) || data.recipientRole == null || isValidRole(data.recipientRole));
+    }
+
+    function isValidComplaintStatus(status) {
+      return status in [
+        'Submitted', 'Acknowledged', 'Under Review',
+        'Action Required', 'Escalated', 'Resolved', 'Closed'
+      ];
+    }
+
+    function isValidComplaint(data) {
+      let allowedKeys = [
+        'complaintId', 'type', 'category', 'title', 'description',
+        'submittedBy', 'submittedByName', 'submittedByRole',
+        'centreId', 'centreName', 'district',
+        'relatedChildId', 'relatedChildName', 'subjectTeacherId',
+        'isConfidentialToTeacher', 'isPrivateToParent',
+        'stockItem', 'availableQuantity', 'requiredQuantity', 'unit',
+        'attachmentName', 'attachmentUrl',
+        'assignedTo', 'assignedToRole', 'escalatedToOfficer', 'escalationReason',
+        'priority', 'status', 'latestActionNote', 'internalNotes',
+        'additionalInfoRequested', 'resolutionDetails', 'notificationsDispatched',
+        'createdAt', 'updatedAt', 'isDemoData'
+      ];
+      return keysSubsetOf(data.keys(), allowedKeys) &&
+             'complaintId' in data && maxLen128(data.complaintId) &&
+             'type' in data && data.type in ['stock_shortage', 'teacher_complaint', 'parent_grievance', 'admin_escalation'] &&
+             'category' in data && maxLen80(data.category) &&
+             'title' in data && maxLen200(data.title) &&
+             'description' in data && data.description is string && data.description.size() > 0 && data.description.size() <= 2000 &&
+             'submittedBy' in data && maxLen128(data.submittedBy) &&
+             'submittedByName' in data && maxLen100(data.submittedByName) &&
+             'submittedByRole' in data && isValidRole(data.submittedByRole) &&
+             'centreId' in data && maxLen128(data.centreId) &&
+             'centreName' in data && maxLen100(data.centreName) &&
+             'assignedToRole' in data && data.assignedToRole in ['admin', 'officer'] &&
+             'priority' in data && data.priority in ['low', 'medium', 'high', 'critical'] &&
+             'status' in data && isValidComplaintStatus(data.status) &&
+             'createdAt' in data && validTimestampField(data.createdAt) &&
+             'updatedAt' in data && validTimestampField(data.updatedAt) &&
+             (!('availableQuantity' in data) || data.availableQuantity == null || isNonNegative(data.availableQuantity)) &&
+             (!('requiredQuantity' in data) || data.requiredQuantity == null || isPositive(data.requiredQuantity));
+    }
+
+    function isValidComplaintHistory(data) {
+      let allowedKeys = [
+        'complaintId', 'centreId', 'district',
+        'previousStatus', 'newStatus', 'actionNote', 'isInternalNote',
+        'updatedBy', 'updatedByName', 'updatedByRole', 'createdAt', 'isDemoData'
+      ];
+      return keysSubsetOf(data.keys(), allowedKeys) &&
+             'complaintId' in data && maxLen128(data.complaintId) &&
+             'centreId' in data && maxLen128(data.centreId) &&
+             (!('previousStatus' in data) || data.previousStatus == null || isValidComplaintStatus(data.previousStatus)) &&
+             'newStatus' in data && isValidComplaintStatus(data.newStatus) &&
+             'actionNote' in data && data.actionNote is string && data.actionNote.size() <= 1000 &&
+             'updatedBy' in data && maxLen128(data.updatedBy) &&
+             'updatedByName' in data && maxLen100(data.updatedByName) &&
+             'updatedByRole' in data && isValidRole(data.updatedByRole) &&
              'createdAt' in data && validTimestampField(data.createdAt);
     }
 
@@ -412,11 +526,12 @@ service cloud.firestore {
       allow delete: if isAdmin() && isValidId(centreId);
     }
 
-    // Students (Strictly isolated: Admin, Teacher of centre, Parent of linked child)
+    // Students (Strictly isolated: Admin, Officer for authorized district, Teacher of centre, Parent of linked child)
     match /students/{studentId} {
       allow read: if isAdmin() ||
+        isOfficerForCentre(resource.data.centreId) ||
         (isTeacher() && resource.data.centreId == userDoc().centreId) ||
-        (isParent() && (resource.data.parentUid == request.auth.uid || isParentOfStudent(studentId)));
+        (isParent() && (resource.data.get('parentUid', '') == request.auth.uid || isParentOfStudent(studentId)));
       allow create: if (isAdmin() || (isTeacher() && request.resource.data.centreId == userDoc().centreId && request.resource.data.createdBy == request.auth.uid)) &&
         isValidStudent(request.resource.data);
       allow update: if (isAdmin() || (isTeacher() && resource.data.centreId == userDoc().centreId && request.resource.data.centreId == userDoc().centreId)) &&
@@ -424,9 +539,10 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Daily Attendance (Strictly isolated: Admin, Teacher of centre, Parent of linked child)
+    // Daily Attendance (Strictly isolated: Admin, Officer for authorized district, Teacher of centre, Parent of linked child)
     match /attendance/{attendanceId} {
       allow read: if isAdmin() ||
+        isOfficerForCentre(resource.data.centreId) ||
         (isTeacher() && resource.data.centreId == userDoc().centreId) ||
         (isParent() && isParentOfStudent(resource.data.studentId));
       allow create: if (isAdmin() || (isTeacher() && request.resource.data.centreId == userDoc().centreId && request.resource.data.markedBy == request.auth.uid)) &&
@@ -497,25 +613,154 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Notifications (Centre-scoped and Parent-child-scoped)
+    // Notifications (Role-scoped, Centre-scoped, and Confidential Grievance-isolated)
     match /notifications/{notificationId} {
       allow read: if isAdmin() ||
-        (isTeacher() && resource.data.centreId == userDoc().centreId) ||
+        (isOfficer() && (
+          ('recipientUid' in resource.data && resource.data.recipientUid == request.auth.uid) ||
+          ('recipientUserId' in resource.data && resource.data.recipientUserId == request.auth.uid) ||
+          ('targetRole' in resource.data && resource.data.targetRole == 'officer' &&
+           (!('district' in resource.data) || resource.data.district == null || !officerHasDistrictRestriction() || resource.data.district == userDoc().district))
+        )) ||
+        (isTeacher() &&
+          (('recipientUid' in resource.data && resource.data.recipientUid == request.auth.uid) ||
+           ('recipientUserId' in resource.data && resource.data.recipientUserId == request.auth.uid) ||
+           (resource.data.centreId == userDoc().centreId &&
+            resource.data.targetRole in ['teacher', 'all'] &&
+            resource.data.get('isConfidentialToTeacher', false) != true &&
+            resource.data.get('isPrivateToParent', false) != true))) ||
         (isParent() && (
-          resource.data.recipientUid == request.auth.uid ||
+          ('recipientUid' in resource.data && resource.data.recipientUid == request.auth.uid) ||
+          ('recipientUserId' in resource.data && resource.data.recipientUserId == request.auth.uid) ||
           (resource.data.centreId == userDoc().centreId &&
-           resource.data.targetRole in ['parent', 'all'] &&
-           (!('studentId' in resource.data) || resource.data.studentId == null || isParentOfStudent(resource.data.studentId)))
+           resource.data.targetRole in ['parent', 'all'])
         ));
-      allow create: if (isAdmin() || isTeacherOfCentre(request.resource.data.centreId)) &&
-        isValidNotification(request.resource.data);
+      allow create: if isValidNotification(request.resource.data) &&
+        (!(request.resource.data.get('targetRole', '') in ['parent', 'all']) ||
+         (request.resource.data.type in ['stock_delivery', 'meal_served', 'system'] &&
+          request.resource.data.get('isPrivateToParent', false) != true &&
+          request.resource.data.get('isConfidentialToTeacher', false) != true &&
+          (!('studentId' in request.resource.data) || request.resource.data.studentId == null))) &&
+        (
+        isAdmin() ||
+        (isOfficer() && request.resource.data.get('createdBy', '') == request.auth.uid) ||
+        (isTeacherOfCentre(request.resource.data.centreId) &&
+         request.resource.data.get('createdBy', '') == request.auth.uid &&
+         request.resource.data.get('targetRole', '') in ['admin', 'parent', 'all']) ||
+        (isParent() &&
+         request.resource.data.get('createdBy', '') == request.auth.uid &&
+         request.resource.data.centreId == userDoc().get('centreId', '') &&
+         request.resource.data.get('targetRole', '') == 'admin' &&
+         request.resource.data.get('isPrivateToParent', false) == true &&
+         request.resource.data.get('isConfidentialToTeacher', false) == true &&
+         'complaintId' in request.resource.data)
+      );
       allow update: if isAdmin() ||
         (isActiveUser() &&
-         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readBy']) &&
-         (isTeacherOfCentre(resource.data.centreId) ||
-          resource.data.recipientUid == request.auth.uid ||
-          isParentOfCentre(resource.data.centreId)));
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'isRead', 'readBy', 'readAt']) &&
+         (
+           (isOfficer() && (
+             ('recipientUid' in resource.data && resource.data.recipientUid == request.auth.uid) ||
+             ('recipientUserId' in resource.data && resource.data.recipientUserId == request.auth.uid) ||
+             ('targetRole' in resource.data && resource.data.targetRole == 'officer')
+           )) ||
+           (isTeacher() &&
+            resource.data.get('isConfidentialToTeacher', false) != true &&
+            (('recipientUid' in resource.data && resource.data.recipientUid == request.auth.uid) ||
+             ('recipientUserId' in resource.data && resource.data.recipientUserId == request.auth.uid) ||
+             (resource.data.centreId == userDoc().centreId && 'targetRole' in resource.data && resource.data.targetRole in ['teacher', 'all']))) ||
+           (isParent() && (
+             ('recipientUid' in resource.data && resource.data.recipientUid == request.auth.uid) ||
+             ('recipientUserId' in resource.data && resource.data.recipientUserId == request.auth.uid) ||
+             (resource.data.centreId == userDoc().centreId &&
+              resource.data.get('isPrivateToParent', false) != true &&
+              'targetRole' in resource.data &&
+              resource.data.targetRole in ['parent', 'all'])
+           ))
+         ));
       allow delete: if isAdmin();
+    }
+
+    // Complaints & Grievances (Strict role isolation & status lifecycle protection)
+    match /complaints/{complaintId} {
+      allow read: if isAdmin() ||
+        (isOfficer() && (
+          !officerHasDistrictRestriction() ||
+          resource.data.get('district', '') == userDoc().district
+        )) ||
+        (isTeacher() &&
+         resource.data.centreId == userDoc().centreId &&
+         resource.data.submittedBy == request.auth.uid &&
+         resource.data.submittedByRole == 'teacher' &&
+         resource.data.get('isConfidentialToTeacher', false) != true) ||
+        (isParent() &&
+         resource.data.submittedBy == request.auth.uid &&
+         resource.data.submittedByRole == 'parent');
+
+      allow create: if isActiveUser() &&
+        isValidComplaint(request.resource.data) &&
+        request.resource.data.submittedBy == request.auth.uid &&
+        request.resource.data.submittedByRole == userDoc().role &&
+        (
+          (isTeacher() &&
+           request.resource.data.centreId == userDoc().centreId &&
+           request.resource.data.status == 'Submitted' &&
+           request.resource.data.assignedToRole == 'admin' &&
+           request.resource.data.get('escalatedToOfficer', false) == false &&
+           request.resource.data.get('isConfidentialToTeacher', false) == false &&
+           request.resource.data.get('isPrivateToParent', false) == false) ||
+          (isParent() &&
+           request.resource.data.centreId == userDoc().centreId &&
+           request.resource.data.status == 'Submitted' &&
+           request.resource.data.assignedToRole == 'admin' &&
+           request.resource.data.get('escalatedToOfficer', false) == false &&
+           request.resource.data.get('isPrivateToParent', false) == true &&
+           request.resource.data.get('isConfidentialToTeacher', false) == true &&
+           (!('relatedChildId' in request.resource.data) || request.resource.data.relatedChildId == null || isParentOfStudent(request.resource.data.relatedChildId))) ||
+          (isAdmin() &&
+           request.resource.data.status in ['Submitted', 'Escalated'])
+        );
+
+      allow update: if isValidComplaint(request.resource.data) &&
+        request.resource.data.submittedBy == resource.data.submittedBy &&
+        request.resource.data.submittedByRole == resource.data.submittedByRole &&
+        request.resource.data.centreId == resource.data.centreId &&
+        (
+          isAdmin() ||
+          (isOfficer() && (
+            !officerHasDistrictRestriction() ||
+            resource.data.get('district', '') == userDoc().district
+          ))
+        );
+
+      allow delete: if isAdmin();
+    }
+
+    // Complaint Status History (Immutable audit trail; internal notes hidden from reporters)
+    match /complaintHistory/{historyId} {
+      allow read: if isAdmin() ||
+        (isOfficer() && (
+          !officerHasDistrictRestriction() ||
+          resource.data.get('district', '') == userDoc().district
+        )) ||
+        ((isTeacher() || isParent()) &&
+         resource.data.get('isInternalNote', false) != true &&
+         exists(/databases/$(database)/documents/complaints/$(resource.data.complaintId)) &&
+         get(/databases/$(database)/documents/complaints/$(resource.data.complaintId)).data.submittedBy == request.auth.uid &&
+         (!isTeacher() || get(/databases/$(database)/documents/complaints/$(resource.data.complaintId)).data.get('isConfidentialToTeacher', false) != true));
+
+      allow create: if isValidComplaintHistory(request.resource.data) && (
+        isAdmin() ||
+        (isOfficer() && (!officerHasDistrictRestriction() || request.resource.data.district == userDoc().district)) ||
+        (isActiveUser() &&
+         request.resource.data.updatedBy == request.auth.uid &&
+         request.resource.data.previousStatus == null &&
+         request.resource.data.newStatus == 'Submitted' &&
+         request.resource.data.get('isInternalNote', false) != true)
+      );
+
+      allow update: if false;
+      allow delete: if isAdmin() && resource.data.get('isDemoData', false) == true;
     }
 
     // Audit Logs (append-only, immutable)

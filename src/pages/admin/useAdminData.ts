@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
+import { getReadableFirestoreError } from '../../firebase';
 import {
   subscribeToCentres,
   subscribeToInventory,
   subscribeToStockEntries,
   subscribeToDistributionRecords,
   subscribeToAuditLogs,
-  subscribeToAllStudents
+  subscribeToAllStudents,
+  subscribeToAllAttendance
 } from '../../services/dataService';
 import { subscribeToAllUsers, subscribeToUserInvites } from '../../services/adminUserService';
 import {
@@ -16,7 +18,8 @@ import {
   AuditLog,
   UserProfile,
   UserInvite,
-  Student
+  Student,
+  AttendanceRecord
 } from '../../types';
 
 export function useAdminData() {
@@ -28,6 +31,7 @@ export function useAdminData() {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [invites, setInvites] = useState<UserInvite[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,7 +42,7 @@ export function useAdminData() {
       if (settled >= 4) setLoading(false);
     };
     const handleErr = (err: Error) => {
-      setError(err.message);
+      setError(getReadableFirestoreError(err));
       setLoading(false);
     };
 
@@ -62,7 +66,8 @@ export function useAdminData() {
       subscribeToAuditLogs((d) => setAuditLogs(d), undefined, handleErr),
       subscribeToAllUsers((d) => setUsers(d), handleErr),
       subscribeToUserInvites((d) => setInvites(d), handleErr),
-      subscribeToAllStudents((d) => setStudents(d), handleErr)
+      subscribeToAllStudents((d) => setStudents(d), handleErr),
+      subscribeToAllAttendance((d) => setAttendance(d), handleErr)
     ];
 
     return () => {
@@ -79,6 +84,7 @@ export function useAdminData() {
     users,
     invites,
     students,
+    attendance,
     loading,
     error
   };

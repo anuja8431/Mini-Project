@@ -6,12 +6,15 @@ import {
   AlertTriangle,
   Layers,
   Users,
-  ClipboardCheck
+  ClipboardCheck,
+  PackageX,
+  MessageSquareWarning
 } from 'lucide-react';
 import { useTeacherData } from './useTeacherData';
 import { useLanguage } from '../../context/LanguageContext';
 import { RecordStockModal } from '../../components/RecordStockModal';
 import { RecordDistributionModal } from '../../components/RecordDistributionModal';
+import { ComplaintFormModal, ComplaintFormMode } from '../../components/complaints/ComplaintFormModal';
 import { ToastBanner } from '../../components/shared/ToastBanner';
 
 export const TeacherOverviewPage: React.FC = () => {
@@ -31,6 +34,8 @@ export const TeacherOverviewPage: React.FC = () => {
 
   const [isStockModalOpen, setIsStockModalOpen] = useState(false);
   const [isDistModalOpen, setIsDistModalOpen] = useState(false);
+  const [complaintMode, setComplaintMode] = useState<ComplaintFormMode | null>(null);
+  const [complaintSuccess, setComplaintSuccess] = useState<string | null>(null);
 
   if (!centreId) {
     return (
@@ -65,6 +70,11 @@ export const TeacherOverviewPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <ToastBanner type="error" message={error} />
+      <ToastBanner
+        type="success"
+        message={complaintSuccess}
+        onDismiss={() => setComplaintSuccess(null)}
+      />
 
       {/* Centre Profile & Quick Actions */}
       <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -109,6 +119,24 @@ export const TeacherOverviewPage: React.FC = () => {
           >
             <Utensils className="w-4 h-4" />
             <span>{t('dashboard.teacher.logDistribution')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setComplaintMode('stock_shortage')}
+            className="inline-flex items-center space-x-1.5 bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold px-3.5 py-2 rounded-xl shadow-xs"
+          >
+            <PackageX className="w-4 h-4" />
+            <span>{t('complaints.actions.reportShortage')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setComplaintMode('teacher_complaint')}
+            className="inline-flex items-center space-x-1.5 bg-stone-800 hover:bg-stone-900 text-white text-xs font-semibold px-3.5 py-2 rounded-xl shadow-xs"
+          >
+            <MessageSquareWarning className="w-4 h-4" />
+            <span>{t('complaints.actions.raiseComplaint')}</span>
           </button>
         </div>
       </div>
@@ -237,6 +265,15 @@ export const TeacherOverviewPage: React.FC = () => {
         centreName={centreName}
         district={centre?.district}
       />
+
+      {complaintMode && (
+        <ComplaintFormModal
+          isOpen={Boolean(complaintMode)}
+          mode={complaintMode}
+          onClose={() => setComplaintMode(null)}
+          onSuccess={() => setComplaintSuccess(t('complaints.submittedSuccess'))}
+        />
+      )}
     </div>
   );
 };

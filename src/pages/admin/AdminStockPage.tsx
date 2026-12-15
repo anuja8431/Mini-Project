@@ -93,7 +93,7 @@ export const AdminStockPage: React.FC = () => {
                         {formatNumber(item.totalDistributed)} {item.unit}
                       </td>
                       <td className="px-4 py-3 font-bold text-stone-900">
-                        {formatNumber(item.currentStock)} {item.unit}
+                        {formatNumber(item.currentStock)} {t(`stock.units.${item.unit}`, item.unit)}
                       </td>
                       <td className="px-4 py-3">
                         <span
@@ -152,7 +152,7 @@ export const AdminStockPage: React.FC = () => {
                     <td className="px-4 py-3 font-medium text-stone-900">{entry.centreName}</td>
                     <td className="px-4 py-3 font-semibold">{entry.foodItem}</td>
                     <td className="px-4 py-3 font-bold text-emerald-800">
-                      +{formatNumber(entry.quantity)} {entry.unit}
+                      +{formatNumber(entry.quantity)} {t(`stock.units.${entry.unit}`, entry.unit)}
                     </td>
                     <td className="px-4 py-3 font-mono text-[11px]">{entry.supplyReference}</td>
                     <td className="px-4 py-3 text-stone-500">{entry.remarks || '—'}</td>

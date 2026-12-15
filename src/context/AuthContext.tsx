@@ -20,6 +20,9 @@ export type AuthStatus =
   | 'unauthorized_unknown'
   | 'unauthorized_inactive'
   | 'unauthorized_unverified'
+  | 'unauthorized_role'
+  | 'unauthorized_permission'
+  | 'auth_network_error'
   | 'authenticated';
 
 export function getRoleDashboardPath(role: UserRole): string {
@@ -53,7 +56,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 function getSavedLanguage(): SupportedLanguage {
   try {
     const saved = localStorage.getItem('yogya_aahar_language');
-    if (saved === 'en' || saved === 'kn' || saved === 'hi') return saved;
+    if (saved === 'en' || saved === 'kn' || saved === 'hi' || saved === 'mr') return saved;
   } catch {
     // ignore
   }
@@ -201,6 +204,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const userSnap = await getDoc(doc(db, 'users', user.uid));
       if (userSnap.exists()) {
         const profile = { ...(userSnap.data() as UserProfile), uid: user.uid };
+        if (!['admin', 'teacher', 'parent', 'officer'].includes(profile.role)) {
+          setUserProfile(null);
+          setAuthStatus('unauthorized_role');
+          return null;
+        }
         setUserProfile(profile);
         setAuthStatus(profile.active === true ? 'authenticated' : 'unauthorized_inactive');
         return profile;
@@ -252,8 +260,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.error('Error verifying user profile:', err);
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.includes('permission-denied') || msg.includes('insufficient permissions')) {
+        setAuthError(formatFirebaseAuthError(err));
         setUserProfile(null);
-        setAuthStatus('unauthorized_unknown');
+        setAuthStatus('unauthorized_permission');
+        return null;
+      }
+      if (
+        msg.includes('network-request-failed') ||
+        msg.includes('client is offline') ||
+        msg.includes('unavailable')
+      ) {
+        setAuthError(formatFirebaseAuthError(err));
+        setUserProfile(null);
+        setAuthStatus('auth_network_error');
         return null;
       }
       setAuthError(formatFirebaseAuthError(err));

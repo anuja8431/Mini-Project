@@ -71,6 +71,18 @@ export function computeAgeMonths(dobStr: string): number {
   return Math.max(1, months);
 }
 
+export function computeAgeYearsFromDob(dobStr: string): number {
+  const dob = new Date(dobStr);
+  if (Number.isNaN(dob.getTime())) return 3;
+  const now = new Date();
+  let years = now.getFullYear() - dob.getFullYear();
+  const m = now.getMonth() - dob.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < dob.getDate())) {
+    years -= 1;
+  }
+  return Math.max(0, years);
+}
+
 /**
  * Computes approximate WHO median weight/height and 1-SD spread for children 6–72 months
  * so newly registered students automatically have valid anthropometric baselines.
@@ -353,6 +365,10 @@ export async function createOrUpdateStudent(
       typeof rest.ageMonths === 'number' && rest.ageMonths > 0
         ? rest.ageMonths
         : computeAgeMonths(dateOfBirth);
+    const ageYears =
+      typeof rest.ageYears === 'number' && rest.ageYears >= 0
+        ? rest.ageYears
+        : computeAgeYearsFromDob(dateOfBirth);
 
     const baselines = computeWhoBaselines(ageMonths, gender);
     const measurement = {
@@ -379,11 +395,14 @@ export async function createOrUpdateStudent(
         name,
         dateOfBirth,
         ageMonths,
+        ageYears,
         gender,
         poshanId,
         centreId,
         centreName,
         district: rest.district,
+        teacherId: rest.teacherId,
+        enrollmentDate: rest.enrollmentDate,
         parentUid: rest.parentUid,
         parentEmail: rest.parentEmail?.trim().toLowerCase(),
         parentName: rest.parentName?.trim(),
@@ -397,6 +416,8 @@ export async function createOrUpdateStudent(
         dietaryPreference: rest.dietaryPreference || 'All (With Egg)',
         growthHistory: updatedHistory,
         active: rest.active ?? true,
+        isDemo: rest.isDemo,
+        demoBatchId: rest.demoBatchId,
         updatedAt: now
       });
 
@@ -418,11 +439,14 @@ export async function createOrUpdateStudent(
         name,
         dateOfBirth,
         ageMonths,
+        ageYears,
         gender,
         poshanId,
         centreId,
         centreName,
         district: rest.district,
+        teacherId: rest.teacherId || actorUid,
+        enrollmentDate: rest.enrollmentDate || now.slice(0, 10),
         parentUid: rest.parentUid,
         parentEmail: rest.parentEmail?.trim().toLowerCase(),
         parentName: rest.parentName?.trim(),
@@ -436,6 +460,8 @@ export async function createOrUpdateStudent(
         dietaryPreference: rest.dietaryPreference || 'All (With Egg)',
         growthHistory: updatedHistory,
         active: rest.active ?? true,
+        isDemo: rest.isDemo,
+        demoBatchId: rest.demoBatchId,
         createdBy: actorUid,
         createdAt: now,
         updatedAt: now
@@ -505,6 +531,27 @@ export function subscribeToCentreAttendanceHistory(
     },
     (err) => {
       console.error('Attendance history subscription error:', err);
+      onError?.(err);
+    }
+  );
+}
+
+export function subscribeToAllAttendance(
+  onData: (records: AttendanceRecord[]) => void,
+  onError?: (err: Error) => void
+): () => void {
+  const q = query(collection(db, 'attendance'), orderBy('date', 'desc'), limit(250));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list: AttendanceRecord[] = [];
+      snap.forEach((d) => {
+        list.push({ id: d.id, ...d.data() } as AttendanceRecord);
+      });
+      onData(list);
+    },
+    (err) => {
+      console.error('All attendance subscription error:', err);
       onError?.(err);
     }
   );
@@ -732,14 +779,29 @@ export async function addStockEntry(
     await createNotification({
       centreId: cleanCentreId,
       centreName: entry.centreName,
+      district: entry.district,
       targetRole: 'parent',
+      recipientRole: 'parent',
       type: 'stock_delivery',
+      category: 'stock_delivery',
+      priority: 'low',
       title: `New Food Supply Received: ${cleanItemName}`,
       message: `${entry.centreName} received ${quantity} ${entry.unit} of ${cleanItemName} (Challan: ${cleanSupplyReference}).`,
       titleKn: `ಹೊಸ ಆಹಾರ ಸರಬರಾಜು ಸ್ವೀಕೃತಿ: ${cleanItemName}`,
       messageKn: `${entry.centreName} ಕೇಂದ್ರಕ್ಕೆ ${quantity} ${entry.unit} ${cleanItemName} ಸರಬರಾಜು ಬಂದಿದೆ (ಚಲನ್: ${cleanSupplyReference}).`,
       titleHi: `नई खाद्य आपूर्ति प्राप्त: ${cleanItemName}`,
       messageHi: `${entry.centreName} में ${quantity} ${entry.unit} ${cleanItemName} प्राप्त हुआ है (चालान: ${cleanSupplyReference})।`,
+      titleMr: `नवीन अन्न पुरवठा प्राप्त: ${cleanItemName}`,
+      messageMr: `${entry.centreName} येथे ${quantity} ${entry.unit} ${cleanItemName} प्राप्त झाले आहे (चलन: ${cleanSupplyReference}).`,
+      titleKey: 'notifications.templates.stockDeliveryTitle',
+      messageKey: 'notifications.templates.stockDeliveryMessage',
+      messageParams: {
+        centreName: entry.centreName,
+        foodItem: cleanItemName,
+        quantity,
+        unit: entry.unit,
+        supplyReference: cleanSupplyReference
+      },
       metadata: {
         foodItem: cleanItemName,
         quantity,
@@ -747,6 +809,7 @@ export async function addStockEntry(
         supplyReference: cleanSupplyReference
       },
       read: false,
+      isRead: false,
       createdBy: cleanTeacherId
     });
 
@@ -901,14 +964,31 @@ export async function addDistributionRecord(
     await createNotification({
       centreId: cleanCentreId,
       centreName: dist.centreName,
+      district: dist.district,
       targetRole: 'parent',
+      recipientRole: 'parent',
       type: 'meal_served',
+      category: 'meal_served',
+      priority: 'low',
       title: `Daily Meal Served: ${dist.mealType}`,
       message: `${dist.centreName} served ${cleanItemName} (${quantityDistributed} ${dist.unit}) to ${childrenServed} children on ${cleanDistributionDate}.`,
       titleKn: `ದೈನಂದಿನ ಆಹಾರ ವಿತರಣೆ: ${dist.mealType}`,
       messageKn: `${dist.centreName} ಕೇಂದ್ರದಲ್ಲಿ ${cleanDistributionDate} ರಂದು ${childrenServed} ಮಕ್ಕಳಿಗೆ ${cleanItemName} (${quantityDistributed} ${dist.unit}) ವಿತರಿಸಲಾಗಿದೆ.`,
       titleHi: `दैनिक भोजन वितरित: ${dist.mealType}`,
       messageHi: `${dist.centreName} में ${cleanDistributionDate} को ${childrenServed} बच्चों को ${cleanItemName} (${quantityDistributed} ${dist.unit}) परोसा गया।`,
+      titleMr: `दैनिक आहार वितरित: ${dist.mealType}`,
+      messageMr: `${dist.centreName} येथे ${cleanDistributionDate} रोजी ${childrenServed} मुलांना ${cleanItemName} (${quantityDistributed} ${dist.unit}) वितरित करण्यात आले.`,
+      titleKey: 'notifications.templates.mealServedTitle',
+      messageKey: 'notifications.templates.mealServedMessage',
+      messageParams: {
+        centreName: dist.centreName,
+        mealType: dist.mealType,
+        foodItem: cleanItemName,
+        quantity: quantityDistributed,
+        unit: dist.unit,
+        childrenServed,
+        date: cleanDistributionDate
+      },
       metadata: {
         foodItem: cleanItemName,
         quantityDistributed,
@@ -916,6 +996,7 @@ export async function addDistributionRecord(
         childrenServed
       },
       read: false,
+      isRead: false,
       createdBy: cleanTeacherId
     });
 
@@ -1029,17 +1110,21 @@ export function subscribeToDistrictTelemetry(
     inventory: InventoryItem[];
     stockEntries: StockEntry[];
     distributions: DistributionRecord[];
+    students: Student[];
+    attendance: AttendanceRecord[];
   }) => void,
   onError?: (err: Error) => void
 ): () => void {
   if (centreIds.length === 0) {
-    onData({ inventory: [], stockEntries: [], distributions: [] });
+    onData({ inventory: [], stockEntries: [], distributions: [], students: [], attendance: [] });
     return () => {};
   }
 
   const invByCentre = new Map<string, InventoryItem[]>();
   const stockByCentre = new Map<string, StockEntry[]>();
   const distByCentre = new Map<string, DistributionRecord[]>();
+  const studentsByCentre = new Map<string, Student[]>();
+  const attendanceByCentre = new Map<string, AttendanceRecord[]>();
   const unsubscribes: (() => void)[] = [];
 
   const emit = () => {
@@ -1050,7 +1135,13 @@ export function subscribeToDistrictTelemetry(
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       distributions: Array.from(distByCentre.values())
         .flat()
-        .sort((a, b) => b.distributionDate.localeCompare(a.distributionDate))
+        .sort((a, b) => b.distributionDate.localeCompare(a.distributionDate)),
+      students: Array.from(studentsByCentre.values())
+        .flat()
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      attendance: Array.from(attendanceByCentre.values())
+        .flat()
+        .sort((a, b) => b.date.localeCompare(a.date))
     });
   };
 
@@ -1079,6 +1170,22 @@ export function subscribeToDistrictTelemetry(
         },
         onError,
         cid
+      ),
+      subscribeToCentreStudents(
+        cid,
+        (items) => {
+          studentsByCentre.set(cid, items);
+          emit();
+        },
+        onError
+      ),
+      subscribeToCentreAttendanceHistory(
+        cid,
+        (items) => {
+          attendanceByCentre.set(cid, items);
+          emit();
+        },
+        onError
       )
     );
   }
@@ -1115,13 +1222,20 @@ export function subscribeToCentreNotifications(
   onData: (notifications: AppNotification[]) => void,
   onError?: (err: Error) => void
 ): () => void {
-  const q = query(collection(db, 'notifications'), where('centreId', '==', centreId));
+  const q = query(
+    collection(db, 'notifications'),
+    where('centreId', '==', centreId),
+    where('targetRole', 'in', ['teacher', 'all'])
+  );
   return onSnapshot(
     q,
     (snap) => {
       const list: AppNotification[] = [];
       snap.forEach((d) => {
-        list.push({ id: d.id, ...d.data() } as AppNotification);
+        const item = { id: d.id, ...d.data() } as AppNotification;
+        if (!item.isConfidentialToTeacher && !item.isPrivateToParent) {
+          list.push(item);
+        }
       });
       onData(
         list.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).slice(0, 50)
@@ -1149,11 +1263,11 @@ export function subscribeToParentNotifications(
     onData(sorted);
   };
 
-  // Query 1: Centre-wide parent announcements (no studentId)
+  // Query 1: Centre-wide parent announcements (stock delivery, meal served, system)
   const centreQuery = query(
     collection(db, 'notifications'),
     where('centreId', '==', centreId),
-    where('targetRole', '==', 'parent')
+    where('targetRole', 'in', ['parent', 'all'])
   );
 
   // Query 2: Direct notifications targeted to this parent UID
@@ -1199,15 +1313,57 @@ export function subscribeToParentNotifications(
   };
 }
 
-export async function markNotificationAsRead(notificationId: string, uid: string): Promise<void> {
+export async function markNotificationAsRead(
+  notificationId: string,
+  uid: string,
+  isDirectRecipient = false
+): Promise<void> {
   try {
-    await updateDoc(doc(db, 'notifications', notificationId), {
-      read: true,
-      readBy: arrayUnion(uid)
-    });
+    const now = new Date().toISOString();
+    const payload: Record<string, unknown> = {
+      readBy: arrayUnion(uid),
+      readAt: now
+    };
+    if (isDirectRecipient) {
+      payload.read = true;
+      payload.isRead = true;
+    }
+    await updateDoc(doc(db, 'notifications', notificationId), payload);
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `notifications/${notificationId}`);
   }
+}
+
+export async function markAllNotificationsAsRead(
+  notifications: AppNotification[],
+  uid: string
+): Promise<void> {
+  if (!uid || notifications.length === 0) return;
+  const unread = notifications.filter((n) => {
+    const readByHit = Boolean(n.readBy && n.readBy.includes(uid));
+    if (readByHit) return false;
+    if (n.recipientUid === uid || n.recipientUserId === uid) {
+      return !(n.isRead || n.read);
+    }
+    return true;
+  });
+  if (unread.length === 0) return;
+
+  const now = new Date().toISOString();
+  const batch = writeBatch(db);
+  for (const n of unread) {
+    const isDirect = n.recipientUid === uid || n.recipientUserId === uid;
+    const payload: Record<string, unknown> = {
+      readBy: arrayUnion(uid),
+      readAt: now
+    };
+    if (isDirect) {
+      payload.read = true;
+      payload.isRead = true;
+    }
+    batch.update(doc(db, 'notifications', n.id), payload);
+  }
+  await batch.commit();
 }
 
 // ------------------- AUDIT LOGS -------------------
@@ -1224,6 +1380,40 @@ export async function addAuditLog(log: Omit<AuditLog, 'id'>): Promise<void> {
     );
   } catch (err) {
     console.warn('Audit log write error:', err);
+  }
+}
+
+export async function addAuditLogStrict(log: Omit<AuditLog, 'id'>): Promise<string> {
+  try {
+    const docRef = await addDoc(
+      collection(db, 'auditLogs'),
+      stripUndefinedDeep({
+        ...log,
+        action: requireString(log.action, 'action'),
+        userId: requireString(log.userId, 'userId'),
+        timestamp: requireString(log.timestamp, 'timestamp')
+      })
+    );
+    return docRef.id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, 'auditLogs');
+  }
+}
+
+export async function updateOwnUserProfile(
+  uid: string,
+  updates: { displayName: string; phone?: string }
+): Promise<void> {
+  const cleanName = requireString(updates.displayName, 'displayName');
+  const cleanPhone = typeof updates.phone === 'string' ? updates.phone.trim() : '';
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      displayName: cleanName,
+      phone: cleanPhone || null,
+      updatedAt: new Date().toISOString()
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
   }
 }
 
@@ -1338,6 +1528,8 @@ export function detectAnomalies(
         type: 'missing_update',
         severity: 'high',
         message: 'No distribution recorded for this centre yet. Immediate monitoring required.',
+        messageKey: 'anomalies.noDistributionRecorded',
+        messageParams: { centreName: centre.name },
         date: today.toISOString().slice(0, 10)
       });
     } else {
@@ -1354,6 +1546,8 @@ export function detectAnomalies(
           type: 'missing_update',
           severity: diffDays > 3 ? 'high' : 'medium',
           message: `Missing daily updates: Last distribution logged ${diffDays} days ago on ${latestDist.distributionDate}.`,
+          messageKey: 'anomalies.missingDailyUpdates',
+          messageParams: { days: diffDays, date: latestDist.distributionDate },
           date: latestDist.distributionDate
         });
       }
@@ -1369,6 +1563,13 @@ export function detectAnomalies(
           type: 'critical_low_stock',
           severity: item.currentStock <= 2 ? 'high' : 'medium',
           message: `Low Stock Warning: "${item.foodItem}" at only ${item.currentStock} ${item.unit} (Threshold: ${item.minimumThreshold} ${item.unit}). Replenishment needed.`,
+          messageKey: 'anomalies.lowStockWarning',
+          messageParams: {
+            foodItem: item.foodItem,
+            currentStock: item.currentStock,
+            unit: item.unit,
+            threshold: item.minimumThreshold
+          },
           date: today.toISOString().slice(0, 10)
         });
       }

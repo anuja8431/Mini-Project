@@ -47,7 +47,16 @@ export const OfficerAnomaliesPage: React.FC = () => {
                 />
                 <div>
                   <div className="font-bold text-sm">{alert.centreName}</div>
-                  <p className="mt-0.5">{alert.message}</p>
+                  <p className="mt-0.5">
+                    {alert.messageKey
+                      ? t(alert.messageKey, {
+                          ...alert.messageParams,
+                          unit: alert.messageParams?.unit
+                            ? t(`stock.units.${alert.messageParams.unit}`, String(alert.messageParams.unit))
+                            : ''
+                        })
+                      : alert.message}
+                  </p>
                 </div>
               </div>
               <span className="font-mono text-[11px] shrink-0">{formatDate(alert.date)}</span>

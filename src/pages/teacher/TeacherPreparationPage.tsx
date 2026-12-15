@@ -149,7 +149,7 @@ export const TeacherPreparationPage: React.FC = () => {
               type="text"
               value={menuTitle}
               onChange={(e) => setMenuTitle(e.target.value)}
-              placeholder="e.g. Palak Dal Khichdi + Boiled Egg"
+              placeholder={t('dashboard.teacher.menuPlaceholder')}
               required
               className="w-full border border-stone-300 rounded-lg px-3 py-2"
             />
@@ -167,12 +167,12 @@ export const TeacherPreparationPage: React.FC = () => {
         </div>
 
         <div>
-          <label className="block font-semibold mb-1">{t('stock.foodItem')} / Ingredients *</label>
+          <label className="block font-semibold mb-1">{t('dashboard.teacher.ingredientsLabel')} *</label>
           <textarea
             rows={2}
             value={ingredientsSummary}
             onChange={(e) => setIngredientsSummary(e.target.value)}
-            placeholder="e.g. 4.5 kg Fortified Rice, 1.8 kg Toor Dal, 0.4 L Soybean Oil"
+            placeholder={t('dashboard.teacher.ingredientsPlaceholder')}
             required
             className="w-full border border-stone-300 rounded-lg px-3 py-2"
           />
@@ -225,7 +225,7 @@ export const TeacherPreparationPage: React.FC = () => {
                 preparations.map((p) => (
                   <tr key={p.id} className="hover:bg-stone-50">
                     <td className="px-4 py-3 font-mono">{formatDate(p.date)}</td>
-                    <td className="px-4 py-3">{p.mealType}</td>
+                    <td className="px-4 py-3">{t(`stock.mealTypes.${p.mealType}`, p.mealType)}</td>
                     <td className="px-4 py-3">
                       <div className="font-bold text-stone-900">{p.menuTitle}</div>
                       <div className="text-[11px] text-stone-500">{p.ingredientsSummary}</div>
