@@ -135,7 +135,13 @@ export const BelagaviCentresMap: React.FC<BelagaviCentresMapProps> = ({
     mapInstanceRef.current = map;
     markersLayerRef.current = layerGroup;
 
+    const handleResize = () => {
+      map.invalidateSize();
+    };
+    window.addEventListener('resize', handleResize);
+
     return () => {
+      window.removeEventListener('resize', handleResize);
       map.remove();
       mapInstanceRef.current = null;
       markersLayerRef.current = null;
@@ -269,7 +275,7 @@ export const BelagaviCentresMap: React.FC<BelagaviCentresMapProps> = ({
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3">
           {/* Interactive Leaflet Map */}
-          <div className="lg:col-span-2 relative min-h-[360px] h-[400px] border-b lg:border-b-0 lg:border-r border-stone-200">
+          <div className="lg:col-span-2 relative min-h-[260px] h-[280px] sm:h-[360px] lg:h-[400px] border-b lg:border-b-0 lg:border-r border-stone-200">
             <div ref={mapContainerRef} className="w-full h-full z-10" />
           </div>
 

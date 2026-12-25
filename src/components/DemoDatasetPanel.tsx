@@ -183,8 +183,8 @@ export const DemoDatasetPanel: React.FC = () => {
 
       {/* Preview & Confirm Modal */}
       {showPreviewModal && (
-        <div className="fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-stone-200 max-w-lg w-full overflow-hidden text-xs">
+        <div className="fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl border border-stone-200 max-w-lg w-full max-h-[90vh] overflow-y-auto text-xs my-auto">
             <div className="bg-emerald-900 text-white px-5 py-4 flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <Database className="w-5 h-5 text-emerald-200" />
@@ -281,7 +281,7 @@ export const DemoDatasetPanel: React.FC = () => {
 
       {/* Safe Reset Confirmation Modal */}
       {showResetModal && (
-        <div className="fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl border border-red-200 max-w-md w-full p-5 space-y-4 text-xs">
             <div className="flex items-center space-x-2 text-red-800 font-bold text-sm">
               <ShieldAlert className="w-5 h-5" />

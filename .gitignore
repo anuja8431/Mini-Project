@@ -9,3 +9,4 @@ coverage/
 serviceAccountKey.json
 *firebase-adminsdk*.json
 functions/lib/
+.firebase/

@@ -28,7 +28,7 @@ export const NotificationToastStack: React.FC = () => {
   return (
     <div
       aria-live="polite"
-      className="fixed bottom-5 left-5 z-50 flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)]"
+      className="fixed bottom-3 left-3 sm:bottom-5 sm:left-5 z-50 flex flex-col gap-2.5 max-w-sm w-[calc(100vw-1.5rem)] sm:w-[calc(100vw-2.5rem)]"
     >
       {activeToasts.map((n) => {
         // Mask sensitive private grievance details in popups on potentially shared devices

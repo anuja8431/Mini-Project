@@ -174,7 +174,7 @@ export const RecentAuditToast: React.FC<Props> = ({
   return (
     <aside
       aria-label={t('auditToast.recentActivity')}
-      className="fixed bottom-5 right-5 z-50 max-w-md w-[calc(100vw-2.5rem)] sm:w-[420px] transition-all duration-300 ease-out"
+      className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-50 max-w-md w-[calc(100vw-1.5rem)] sm:w-[420px] transition-all duration-300 ease-out"
     >
       <div className="bg-white border-2 border-rose-400 rounded-xl shadow-2xl overflow-hidden backdrop-blur-md">
         {/* Top Header Strip with Status Badge and Controls */}

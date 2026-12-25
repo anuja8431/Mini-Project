@@ -193,7 +193,7 @@ export const AdminOverviewPage: React.FC = () => {
               )}
             </button>
             {exportDropdownOpen && (
-              <div className="absolute right-0 mt-1.5 w-60 bg-white rounded-xl shadow-xl border border-stone-200 py-1.5 z-40 text-xs">
+              <div className="absolute left-0 sm:left-auto sm:right-0 mt-1.5 w-60 max-w-[calc(100vw-2rem)] bg-white rounded-xl shadow-xl border border-stone-200 py-1.5 z-40 text-xs">
                 <button
                   type="button"
                   onClick={exportMasterCSV}

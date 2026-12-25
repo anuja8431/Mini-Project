@@ -594,10 +594,10 @@ export const AdminUsersPage: React.FC = () => {
 
       {/* Edit User Modal */}
       {editingUser && (
-        <div className="fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={handleSaveUserEdit}
-            className="bg-white rounded-2xl shadow-2xl border border-stone-200 max-w-lg w-full overflow-hidden text-xs"
+            className="bg-white rounded-2xl shadow-2xl border border-stone-200 max-w-lg w-full max-h-[90vh] overflow-y-auto text-xs my-auto"
           >
             <div className="bg-emerald-900 text-white px-5 py-4 flex items-center justify-between">
               <div>
@@ -721,7 +721,7 @@ export const AdminUsersPage: React.FC = () => {
 
       {/* Confirm Activate / Deactivate Dialog */}
       {confirmToggleUser && (
-        <div className="fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl shadow-2xl border border-stone-200 max-w-sm w-full p-5 space-y-4 text-xs">
             <h3 className="text-sm font-bold text-stone-900">{t('common.confirmAction')}</h3>
             <p className="text-stone-600 leading-relaxed">
